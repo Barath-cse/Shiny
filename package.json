@@ -1,0 +1,34 @@
+{
+  "name": "shiny-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SHINY — Real-World Luxury Anti-Tarnish Jewellery E-Commerce Monorepo",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "scripts": {
+    "dev": "npm run dev --prefix client -- --host 127.0.0.1 --port 3000",
+    "dev:client": "npm run dev --prefix client -- --host 127.0.0.1 --port 3000",
+    "dev:server": "npm run dev --prefix server",
+    "build": "npm run build --prefix client",
+    "build:client": "npm run build --prefix client",
+    "build:server": "npm run build --prefix server",
+    "preview": "npm run preview --prefix client"
+  },
+  "keywords": [
+    "luxury",
+    "ecommerce",
+    "jewellery",
+    "anti-tarnish",
+    "react",
+    "typescript",
+    "vite",
+    "tailwind",
+    "nodejs",
+    "express",
+    "mongodb"
+  ],
+  "author": "SHINY Luxury Jewellery",
+  "license": "Private"
+}
