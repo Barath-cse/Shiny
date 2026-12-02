@@ -1,3 +1,4 @@
+import mongoose from 'mongoose'
 import { Product } from '../models/Product.model'
 import { Category } from '../models/Category.model'
 
@@ -236,6 +237,10 @@ export const initialProducts = [
 ]
 
 export const seedInitialData = async (): Promise<void> => {
+  if (mongoose.connection.readyState !== 1) {
+    return
+  }
+
   try {
     const categoryCount = await Category.countDocuments()
     if (categoryCount === 0) {

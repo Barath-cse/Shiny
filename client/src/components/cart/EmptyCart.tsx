@@ -12,7 +12,7 @@ export const EmptyCart: React.FC = () => {
   ]
 
   return (
-    <div className="py-20 sm:py-28 px-4 text-center max-w-xl mx-auto font-sans">
+    <div className="py-12 sm:py-24 px-4 text-center max-w-xl mx-auto font-sans">
       <div className="w-20 h-20 mx-auto rounded-full bg-ivory-dark/40 border border-chocolate/10 flex items-center justify-center text-champagne-dark mb-6 shadow-sm">
         <ShoppingBag className="w-9 h-9 stroke-[1.4]" />
       </div>
@@ -32,10 +32,14 @@ export const EmptyCart: React.FC = () => {
       </p>
 
       <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
-        <Link to="/shop">
-          <Button variant="primary" size="lg" className="w-full sm:w-auto group">
-            <span>Explore Entire Collection</span>
-            <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
+        <Link to="/shop" className="w-full sm:w-auto">
+          <Button
+            variant="primary"
+            size="md"
+            icon={<ArrowRight className="w-4 h-4 shrink-0" />}
+            className="w-full sm:w-auto group"
+          >
+            <span>Explore Collection</span>
           </Button>
         </Link>
       </div>

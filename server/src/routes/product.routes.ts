@@ -7,6 +7,7 @@ import {
   deleteProduct,
 } from '../controllers/product.controller'
 import { validateRequest } from '../middleware/validate.middleware'
+import { requireAuth, requireAdmin } from '../middleware/auth.middleware'
 import {
   createProductSchema,
   updateProductSchema,
@@ -19,9 +20,9 @@ const router = Router()
 router.get('/', validateRequest(productQuerySchema), getProducts)
 router.get('/:slug', getProductBySlug)
 
-// Development administration endpoints
-router.post('/', validateRequest(createProductSchema), createProduct)
-router.put('/:id', validateRequest(updateProductSchema), updateProduct)
-router.delete('/:id', deleteProduct)
+// Protected administration endpoints
+router.post('/', requireAuth, requireAdmin, validateRequest(createProductSchema), createProduct)
+router.put('/:id', requireAuth, requireAdmin, validateRequest(updateProductSchema), updateProduct)
+router.delete('/:id', requireAuth, requireAdmin, deleteProduct)
 
 export default router

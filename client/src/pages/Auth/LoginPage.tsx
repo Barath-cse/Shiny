@@ -1,12 +1,13 @@
 import React, { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Sparkles, ArrowRight } from 'lucide-react'
+import { Sparkles, ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { Button } from '../../components/common/Button'
 
 export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const { login } = useAuth()
@@ -43,13 +44,13 @@ export const LoginPage: React.FC = () => {
               <Sparkles className="w-6 h-6 text-champagne-dark absolute inset-0 m-auto animate-pulse" />
             </div>
             <span className="text-[10px] uppercase font-bold tracking-luxury text-champagne-dark">
-              SHINY Boutique
+              SHINY
             </span>
             <h3 className="font-serif text-2xl text-chocolate font-normal mt-1 mb-1">
               Authenticating
             </h3>
             <p className="text-xs text-espresso/70">
-              Opening your private jewellery portfolio...
+              Signing you in...
             </p>
             <div className="w-28 h-1 bg-chocolate/10 mx-auto mt-4 overflow-hidden rounded-full">
               <div className="w-full h-full bg-gradient-to-r from-champagne via-chocolate to-champagne animate-pulse" />
@@ -60,11 +61,11 @@ export const LoginPage: React.FC = () => {
         <div className="text-center mb-8">
           <div className="flex items-center justify-center gap-1.5 text-xs uppercase tracking-luxury text-champagne-dark font-bold mb-1">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>SHINY VIP Privilege</span>
+            <span>SHINY Privilege</span>
           </div>
-          <h1 className="font-serif text-3xl text-chocolate font-normal">Welcome Back</h1>
+          <h1 className="font-serif text-3xl text-chocolate font-normal">Welcome</h1>
           <p className="text-xs sm:text-sm text-espresso/70 mt-1">
-            Access your curated wishlist, saved addresses, and order tracking.
+            Enjoy timeless anti-tarnish jewellery and effortless access to your orders.
           </p>
         </div>
 
@@ -100,15 +101,33 @@ export const LoginPage: React.FC = () => {
           </div>
 
           <div>
-            <label className="block uppercase font-bold text-espresso/70 mb-1">Password</label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full bg-ivory border border-chocolate/20 px-3.5 py-2.5 focus:outline-none focus:border-chocolate"
-            />
+            <div className="flex items-center justify-between mb-1">
+              <label className="block uppercase font-bold text-espresso/70">Password</label>
+              <Link
+                to="/forgot-password"
+                className="text-[11px] font-medium text-chocolate hover:text-champagne-dark underline transition-colors"
+              >
+                Forgot Password?
+              </Link>
+            </div>
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full bg-ivory border border-chocolate/20 pl-3.5 pr-10 py-2.5 focus:outline-none focus:border-chocolate"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-chocolate/60 hover:text-chocolate transition-colors"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
 
           <Button
@@ -125,7 +144,7 @@ export const LoginPage: React.FC = () => {
               </span>
             ) : (
               <span className="flex items-center gap-1.5">
-                <span>Sign In to Boutique</span>
+                <span>Sign In</span>
                 <ArrowRight className="w-4 h-4 ml-1.5" />
               </span>
             )}

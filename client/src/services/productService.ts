@@ -129,13 +129,36 @@ export const productService = {
   },
 
   /**
-   * Retrieves related products for PDP.
+   * Retrieves related products strictly matching the current product's category.
    */
   async getRelatedProducts(
     productId: string,
     category: Product['category'],
     limit: number = 4
   ): Promise<Product[]> {
+    const normalizedCategory = (category || '').toLowerCase().trim()
+    try {
+      const response = await api.get<ApiResponse<Product[]>>(
+        `/products?category=${encodeURIComponent(normalizedCategory)}&limit=12`
+      )
+      if (response && response.success && Array.isArray(response.data)) {
+        const mapped = response.data
+          .map((p: any) => ({
+            ...p,
+            id: p.id || p._id?.toString(),
+          }))
+          .filter(
+            (p: Product) =>
+              p.id !== productId &&
+              (p.category || '').toLowerCase().trim() === normalizedCategory
+          )
+        if (mapped.length > 0) {
+          return mapped.slice(0, limit)
+        }
+      }
+    } catch {
+      // Fallback to local same-category catalogue
+    }
     return getLocalRelated(productId, category, limit)
   },
 }

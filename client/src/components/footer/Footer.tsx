@@ -5,7 +5,7 @@ import { Instagram, Facebook } from 'lucide-react'
 
 export const Footer: React.FC = () => {
   return (
-    <footer className="bg-espresso text-ivory pt-10 pb-24 sm:py-14 border-t border-champagne/20">
+    <footer className="bg-espresso text-ivory pt-10 pb-24 lg:py-14 border-t border-champagne/20">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Main Footer Content */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 pb-14 border-b border-white/10">
@@ -75,7 +75,7 @@ export const Footer: React.FC = () => {
                 <Link to="/wishlist" className="hover:text-champagne transition-colors">Saved Wishlist</Link>
               </li>
               <li>
-                <Link to="/account" className="hover:text-champagne transition-colors">Track Your Order</Link>
+                <Link to="/track-order" className="hover:text-champagne transition-colors">Track Your Order</Link>
               </li>
               <li>
                 <Link to="/shipping-returns" className="hover:text-champagne transition-colors">Shipping &amp; Returns</Link>
@@ -90,7 +90,6 @@ export const Footer: React.FC = () => {
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
             <a href="#privacy" className="hover:text-champagne transition-colors">Privacy Policy</a>
             <a href="#terms" className="hover:text-champagne transition-colors">Terms of Service</a>
-            <a href="#warranty" className="hover:text-champagne transition-colors">Lifetime Guarantee Policy</a>
           </div>
         </div>
       </div>

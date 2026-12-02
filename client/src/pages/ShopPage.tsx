@@ -24,7 +24,7 @@ export const ShopPage: React.FC = () => {
     category: initialCategory,
     searchQuery: initialSearch,
     sortBy: 'featured',
-    priceRange: [1000, 4000],
+    priceRange: [0, 4000],
     inStockOnly: false,
     onlyNewArrivals: false,
     onlyBestSellers: false,
@@ -70,7 +70,7 @@ export const ShopPage: React.FC = () => {
       category: 'all',
       searchQuery: '',
       sortBy: 'featured',
-      priceRange: [1000, 4000],
+      priceRange: [0, 4000],
       inStockOnly: false,
       onlyNewArrivals: false,
       onlyBestSellers: false,
@@ -82,7 +82,7 @@ export const ShopPage: React.FC = () => {
     (filters.inStockOnly ? 1 : 0) +
     (filters.onlyNewArrivals ? 1 : 0) +
     (filters.onlyBestSellers ? 1 : 0) +
-    (filters.priceRange[0] > 1000 || filters.priceRange[1] < 4000 ? 1 : 0)
+    (filters.priceRange[0] > 0 || filters.priceRange[1] < 4000 ? 1 : 0)
 
   const hasSecondaryFilters = drawerFilterCount > 0 || Boolean(filters.searchQuery)
 
@@ -255,13 +255,13 @@ export const ShopPage: React.FC = () => {
               </span>
             )}
 
-            {(filters.priceRange[0] > 1000 || filters.priceRange[1] < 4000) && (
+            {(filters.priceRange[0] > 0 || filters.priceRange[1] < 4000) && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-ivory-light text-chocolate border border-chocolate/15">
                 <span>₹{filters.priceRange[0]} – ₹{filters.priceRange[1]}</span>
                 <X
                   className="w-3 h-3 cursor-pointer hover:text-red-700 transition-colors"
                   onClick={() =>
-                    setFilters((prev) => ({ ...prev, priceRange: [1000, 4000] }))
+                    setFilters((prev) => ({ ...prev, priceRange: [0, 4000] }))
                   }
                 />
               </span>

@@ -74,8 +74,8 @@ export const WishlistPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Wishlist Product Grid - 2 Columns on Mobile with Uniform Square Sizing */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6 lg:gap-8">
+        {/* Wishlist Product Grid - Single comfortable column on phones, multi-column up to desktop */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6 lg:gap-8">
           {wishlistItems.map((product) => (
             <WishlistItem key={product.id} product={product} />
           ))}

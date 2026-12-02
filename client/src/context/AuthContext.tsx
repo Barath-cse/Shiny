@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { api, ApiClientError } from '../services/api'
 
 export interface User {
   id: string
@@ -6,6 +7,8 @@ export interface User {
   email: string
   role: 'customer' | 'admin'
   phone?: string
+  isActive?: boolean
+  lastLoginAt?: string
   createdAt?: string
 }
 
@@ -14,10 +17,13 @@ interface AuthContextType {
   token: string | null
   isAuthenticated: boolean
   isAdmin: boolean
-  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>
-  register: (name: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>
-  logout: () => void
-  updateProfile: (data: Partial<User>) => void
+  isInitializing: boolean
+  login: (email: string, password: string) => Promise<{ success: boolean; user?: User; error?: string }>
+  register: (name: string, email: string, password: string, phone?: string) => Promise<{ success: boolean; user?: User; error?: string }>
+  logout: () => Promise<void>
+  updateProfile: (data: Partial<Pick<User, 'name' | 'phone' | 'email'>>) => Promise<{ success: boolean; error?: string }>
+  changePassword: (currentPassword: string, newPassword: string) => Promise<{ success: boolean; error?: string }>
+  refreshSession: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -43,59 +49,134 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   })
 
+  const [isInitializing, setIsInitializing] = useState<boolean>(true)
+
   useEffect(() => {
     if (user && token) {
       localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user, token }))
-    } else {
+    } else if (!user) {
       localStorage.removeItem(AUTH_STORAGE_KEY)
     }
   }, [user, token])
 
-  const login = useCallback(async (email: string, _password: string) => {
-    if (!email || !email.includes('@')) {
-      return { success: false, error: 'Please provide a valid email address.' }
-    }
-
-    const mockUser: User = {
-      id: 'usr_' + Math.random().toString(36).substring(2, 9),
-      name: email.split('@')[0].replace('.', ' ').replace(/^./, (s) => s.toUpperCase()),
-      email,
-      role: email.includes('admin') ? 'admin' : 'customer',
-      createdAt: new Date().toISOString(),
-    }
-
-    const mockToken = 'jwt_shiny_' + Math.random().toString(36).substring(2, 12)
-    setUser(mockUser)
-    setToken(mockToken)
-    return { success: true }
-  }, [])
-
-  const register = useCallback(async (name: string, email: string, _password: string) => {
-    if (!name.trim()) return { success: false, error: 'Name is required.' }
-    if (!email || !email.includes('@')) return { success: false, error: 'Valid email required.' }
-
-    const mockUser: User = {
-      id: 'usr_' + Math.random().toString(36).substring(2, 9),
-      name,
-      email,
-      role: 'customer',
-      createdAt: new Date().toISOString(),
-    }
-
-    const mockToken = 'jwt_shiny_' + Math.random().toString(36).substring(2, 12)
-    setUser(mockUser)
-    setToken(mockToken)
-    return { success: true }
-  }, [])
-
-  const logout = useCallback(() => {
+  const clearSession = useCallback(() => {
     setUser(null)
     setToken(null)
     localStorage.removeItem(AUTH_STORAGE_KEY)
   }, [])
 
-  const updateProfile = useCallback((data: Partial<User>) => {
-    setUser((prev) => (prev ? { ...prev, ...data } : null))
+  const refreshSession = useCallback(async () => {
+    try {
+      const res = await api.get<{ success: boolean; data: User }>('/auth/me')
+      if (res.success && res.data) {
+        setUser(res.data)
+      }
+    } catch (err: any) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        clearSession()
+      }
+    } finally {
+      setIsInitializing(false)
+    }
+  }, [clearSession])
+
+  useEffect(() => {
+    if (token) {
+      refreshSession()
+    } else {
+      setIsInitializing(false)
+    }
+  }, [token, refreshSession])
+
+  useEffect(() => {
+    const handleUnauthorized = () => {
+      clearSession()
+    }
+    window.addEventListener('shiny:unauthorized', handleUnauthorized)
+    return () => window.removeEventListener('shiny:unauthorized', handleUnauthorized)
+  }, [clearSession])
+
+  const login = useCallback(async (email: string, password: string) => {
+    if (!email || !email.includes('@')) {
+      return { success: false, error: 'Please provide a valid email address.' }
+    }
+    if (!password) {
+      return { success: false, error: 'Password is required.' }
+    }
+
+    try {
+      const res = await api.post<{ success: boolean; data: { user: User; token: string }; message?: string }>(
+        '/auth/login',
+        { email, password }
+      )
+      if (res.success && res.data?.user) {
+        setUser(res.data.user)
+        setToken(res.data.token)
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user: res.data.user, token: res.data.token }))
+        return { success: true, user: res.data.user }
+      }
+      return { success: false, error: res.message || 'Sign in failed.' }
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Unable to sign in.' }
+    }
+  }, [])
+
+  const register = useCallback(async (name: string, email: string, password: string, phone?: string) => {
+    if (!name.trim()) return { success: false, error: 'Name is required.' }
+    if (!email || !email.includes('@')) return { success: false, error: 'Valid email required.' }
+    if (!password || password.length < 6) {
+      return { success: false, error: 'Password must be at least 6 characters.' }
+    }
+
+    try {
+      const res = await api.post<{ success: boolean; data: { user: User; token: string }; message?: string }>(
+        '/auth/register',
+        { name, email, password, ...(phone ? { phone } : {}) }
+      )
+      if (res.success && res.data?.user) {
+        setUser(res.data.user)
+        setToken(res.data.token)
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify({ user: res.data.user, token: res.data.token }))
+        return { success: true, user: res.data.user }
+      }
+      return { success: false, error: res.message || 'Registration failed.' }
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Registration failed.' }
+    }
+  }, [])
+
+  const logout = useCallback(async () => {
+    try {
+      await api.post('/auth/logout', {})
+    } catch {
+      // Clear local session regardless
+    }
+    clearSession()
+  }, [clearSession])
+
+  const updateProfile = useCallback(async (data: Partial<Pick<User, 'name' | 'phone' | 'email'>>) => {
+    try {
+      const res = await api.put<{ success: boolean; data: User }>('/auth/profile', data)
+      if (res.success && res.data) {
+        setUser(res.data)
+        return { success: true }
+      }
+      return { success: false, error: 'Unable to update profile.' }
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Unable to update profile.' }
+    }
+  }, [])
+
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    try {
+      const res = await api.put<{ success: boolean; message?: string }>('/auth/password', {
+        currentPassword,
+        newPassword,
+      })
+      return { success: res.success, error: res.success ? undefined : res.message }
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Unable to update password.' }
+    }
   }, [])
 
   return (
@@ -105,10 +186,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         token,
         isAuthenticated: !!user,
         isAdmin: user?.role === 'admin',
+        isInitializing,
         login,
         register,
         logout,
         updateProfile,
+        changePassword,
+        refreshSession,
       }}
     >
       {children}

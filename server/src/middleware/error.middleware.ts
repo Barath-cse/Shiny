@@ -26,7 +26,10 @@ export const errorHandler = (
   if (err.code === 11000) {
     statusCode = 409
     const field = Object.keys(err.keyValue || {})[0] || 'field'
-    message = `Duplicate value entered for ${field}. Please use another unique value.`
+    message =
+      field === 'email'
+        ? 'An account with this email address already exists.'
+        : `Duplicate value entered for ${field}. Please use another unique value.`
   }
 
   // Handle Mongoose CastError (invalid ObjectId or type)

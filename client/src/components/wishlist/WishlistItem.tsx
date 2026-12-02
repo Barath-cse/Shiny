@@ -72,7 +72,7 @@ export const WishlistItem: React.FC<WishlistItemProps> = ({ product }) => {
       </div>
 
       {/* Info & Actions */}
-      <div className="p-5 flex-1 flex flex-col justify-between">
+      <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between">
         <div>
           <span className="text-[10px] font-sans uppercase tracking-luxury text-champagne-dark font-bold block mb-1">
             {product.category}

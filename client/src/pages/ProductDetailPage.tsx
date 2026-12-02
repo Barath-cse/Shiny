@@ -78,8 +78,8 @@ export const ProductDetailPage: React.FC = () => {
     <div className="bg-ivory min-h-screen">
 
       {/* ── Thin top bar: Back button ── */}
-      <div className="border-b border-chocolate/10 bg-ivory">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-11 flex items-center">
+      <div className="bg-ivory">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-1 flex items-center">
           <button
             type="button"
             onClick={() => {
@@ -96,7 +96,7 @@ export const ProductDetailPage: React.FC = () => {
       </div>
 
       {/* ── Main product section ── */}
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 sm:pt-6 sm:pb-12">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-14 items-start">
 
           {/* LEFT: Contained gallery */}

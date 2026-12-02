@@ -6,7 +6,6 @@ import {
   RotateCcw,
   Sparkles,
   ArrowRight,
-  Gift,
   Tag,
   X,
   CheckCircle2,
@@ -33,18 +32,11 @@ export const CartSummary: React.FC<CartSummaryProps> = ({ onContinueShopping }) 
     applyPromoCode,
     removePromoCode,
     total,
-    remainingForFreeShipping,
-    freeShippingThreshold,
   } = useCart()
 
   const [promoInput, setPromoInput] = useState('')
   const [promoError, setPromoError] = useState<string | null>(null)
   const [promoSuccess, setPromoSuccess] = useState<string | null>(null)
-
-  const shippingProgress = Math.min(
-    100,
-    (subtotal / freeShippingThreshold) * 100
-  )
 
   const handleApplyPromo = (e: React.FormEvent) => {
     e.preventDefault()
@@ -62,36 +54,10 @@ export const CartSummary: React.FC<CartSummaryProps> = ({ onContinueShopping }) 
   }
 
   return (
-    <div className="bg-ivory-light border border-chocolate/20 p-6 sm:p-7 shadow-luxury relative font-sans">
+    <div className="bg-ivory-light border border-chocolate/20 p-4 sm:p-7 shadow-luxury relative font-sans">
       <h2 className="font-serif text-2xl text-chocolate font-normal tracking-wide mb-5 pb-4 border-b border-chocolate/15">
         Order Summary
       </h2>
-
-      {/* Free Shipping Progress Indicator */}
-      <div className="mb-6 p-4 bg-ivory border border-champagne/30 space-y-2">
-        <div className="flex items-center justify-between text-xs sm:text-sm">
-          <span className="text-chocolate font-medium">
-            {remainingForFreeShipping === 0 ? (
-              <span className="text-emerald-800 font-bold flex items-center gap-1.5">
-                <Truck className="w-4 h-4" /> Complimentary Express Delivery Unlocked!
-              </span>
-            ) : (
-              <>
-                Add <strong className="font-price font-normal text-sm sm:text-base text-chocolate">{formatPrice(remainingForFreeShipping)}</strong> more for Free Shipping
-              </>
-            )}
-          </span>
-          <span className="text-espresso/60 font-bold text-xs">
-            {Math.round(shippingProgress)}%
-          </span>
-        </div>
-        <div className="w-full h-1.5 bg-chocolate/10 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-champagne transition-all duration-500 ease-out"
-            style={{ width: `${shippingProgress}%` }}
-          />
-        </div>
-      </div>
 
       {/* Line item amounts */}
       <div className="space-y-3.5 text-sm text-espresso/80 pb-5 border-b border-chocolate/15">
@@ -159,19 +125,19 @@ export const CartSummary: React.FC<CartSummaryProps> = ({ onContinueShopping }) 
             <div className="flex gap-2">
               <input
                 type="text"
-                placeholder="PROMO CODE (e.g. SHINY10)"
+                placeholder="Promo code (e.g. SHINY10)"
                 value={promoInput}
                 onChange={(e) => {
                   setPromoInput(e.target.value.toUpperCase())
                   setPromoError(null)
                   setPromoSuccess(null)
                 }}
-                className="flex-1 bg-ivory border border-chocolate/20 px-3.5 py-2 text-xs uppercase tracking-wider font-sans focus:outline-none focus:border-chocolate placeholder:normal-case placeholder:tracking-normal placeholder:text-espresso/40"
+                className="flex-1 min-w-0 bg-ivory border border-chocolate/20 px-3 sm:px-3.5 py-2 text-xs uppercase tracking-wider font-sans focus:outline-none focus:border-chocolate placeholder:normal-case placeholder:tracking-normal placeholder:text-espresso/40"
               />
               <button
                 type="submit"
                 disabled={!promoInput.trim()}
-                className="px-4 py-2 bg-chocolate text-ivory text-xs uppercase tracking-luxury font-bold hover:bg-chocolate-dark disabled:opacity-50 transition-colors"
+                className="px-3.5 sm:px-4 py-2 bg-chocolate text-ivory text-xs uppercase tracking-luxury font-bold hover:bg-chocolate-dark disabled:opacity-50 transition-colors shrink-0"
               >
                 Apply
               </button>
@@ -207,35 +173,27 @@ export const CartSummary: React.FC<CartSummaryProps> = ({ onContinueShopping }) 
       </div>
 
       {/* Estimated Total */}
-      <div className="py-5 border-b border-chocolate/15 flex justify-between items-baseline">
+      <div className="py-4 sm:py-5 mb-4 sm:mb-5 border-b border-chocolate/15 flex justify-between items-baseline gap-3">
         <div>
-          <span className="font-serif text-xl sm:text-2xl text-chocolate font-normal">
+          <span className="font-serif text-lg sm:text-2xl text-chocolate font-normal">
             Estimated Total
           </span>
           <span className="block text-xs text-espresso/60 mt-0.5">
             Includes all applicable taxes
           </span>
         </div>
-        <span className="font-price text-2xl sm:text-3xl text-chocolate font-semibold">
+        <span className="font-price text-xl sm:text-3xl text-chocolate font-semibold shrink-0">
           {formatPrice(total)}
         </span>
-      </div>
-
-      {/* Signature Packaging Highlight */}
-      <div className="my-5 p-3.5 bg-ivory border border-chocolate/10 flex items-start gap-3">
-        <Gift className="w-5 h-5 text-champagne-dark flex-shrink-0 mt-0.5" />
-        <div className="text-xs text-espresso/80 leading-relaxed">
-          <strong className="text-chocolate font-medium block">Signature Luxury Unboxing</strong>
-          Every piece is packaged in a SHINY monogram velvet travel pouch, accompanied by an authenticity card and micro-buffing cloth.
-        </div>
       </div>
 
       {/* Action Buttons */}
       <div className="space-y-3">
         <Button
           variant="primary"
-          size="lg"
-          className="w-full justify-center group"
+          size="md"
+          icon={<ArrowRight className="w-4 h-4 shrink-0" />}
+          className="w-full justify-center group lg:whitespace-nowrap"
           disabled={items.length === 0}
           onClick={() => {
             if (items.length === 0) return
@@ -247,7 +205,6 @@ export const CartSummary: React.FC<CartSummaryProps> = ({ onContinueShopping }) 
           }}
         >
           <span>Proceed to Checkout</span>
-          <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
         </Button>
 
         {onContinueShopping ? (
@@ -271,15 +228,15 @@ export const CartSummary: React.FC<CartSummaryProps> = ({ onContinueShopping }) 
       <div className="mt-6 pt-5 border-t border-chocolate/10 grid grid-cols-3 gap-2 text-center text-[10px] sm:text-xs text-espresso/70">
         <div className="flex flex-col items-center gap-1">
           <ShieldCheck className="w-4 h-4 text-champagne-dark" />
-          <span>100% Anti-Tarnish</span>
+          <span className="lg:whitespace-nowrap">100% Anti-Tarnish</span>
         </div>
         <div className="flex flex-col items-center gap-1">
           <Truck className="w-4 h-4 text-champagne-dark" />
-          <span>Insured Transit</span>
+          <span className="lg:whitespace-nowrap">Insured Transit</span>
         </div>
         <div className="flex flex-col items-center gap-1">
           <RotateCcw className="w-4 h-4 text-champagne-dark" />
-          <span>7-Day Returns</span>
+          <span className="lg:whitespace-nowrap">7-Day Returns</span>
         </div>
       </div>
     </div>

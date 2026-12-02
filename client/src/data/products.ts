@@ -575,18 +575,15 @@ export function getRelatedProducts(
   category: ProductCategory,
   limit: number = 4
 ): Product[] {
-  // First match same category, then fallback to other bestsellers
-  const normalizedCategory = (category || '').toLowerCase()
-  const sameCategory = products.filter(
-    (p) => p.id !== currentProductId && p.category.toLowerCase() === normalizedCategory
-  )
-  if (sameCategory.length >= limit) {
-    return sameCategory.slice(0, limit)
-  }
-  const others = products.filter(
-    (p) => p.id !== currentProductId && p.category.toLowerCase() !== normalizedCategory
-  )
-  return [...sameCategory, ...others].slice(0, limit)
+  // Strictly return products from the same category (e.g. rings -> only rings)
+  const normalizedCategory = (category || '').toLowerCase().trim()
+  return products
+    .filter(
+      (p) =>
+        p.id !== currentProductId &&
+        p.category.toLowerCase().trim() === normalizedCategory
+    )
+    .slice(0, limit)
 }
 
 export function filterAndSortProducts(

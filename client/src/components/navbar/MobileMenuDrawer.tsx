@@ -42,7 +42,7 @@ export const MobileMenuDrawer: React.FC<MobileMenuDrawerProps> = ({ isOpen, onCl
     },
     {
       label: 'TRACK ORDER',
-      to: isAuthenticated ? '/account' : '/login?redirect=/account',
+      to: '/track-order',
       icon: Truck,
       badge: 0,
     },

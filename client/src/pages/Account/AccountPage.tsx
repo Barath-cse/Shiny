@@ -16,11 +16,9 @@ import {
   Printer,
   ShoppingBag,
   ArrowRight,
-  Mail,
   Settings as SettingsIcon,
   Lock,
   ChevronRight,
-  Clock,
   AlertTriangle,
 } from 'lucide-react'
 import { Product } from '../../types'
@@ -36,7 +34,7 @@ import {
 type AccountTab = 'orders' | 'settings' | 'wishlist'
 
 export const AccountPage: React.FC = () => {
-  const { user, logout, isAuthenticated, updateProfile } = useAuth()
+  const { user, logout, isAuthenticated, updateProfile, changePassword } = useAuth()
   const { wishlistItems, removeFromWishlist, wishlistCount, moveToCart } = useWishlist()
   const navigate = useNavigate()
 
@@ -50,8 +48,11 @@ export const AccountPage: React.FC = () => {
 
   // Settings states
   const [settingsName, setSettingsName] = useState(user?.name || '')
+  const [settingsEmail, setSettingsEmail] = useState(user?.email || '')
   const [settingsPhone, setSettingsPhone] = useState(user?.phone || '+91 98765 43210')
   const [settingsProfileToast, setSettingsProfileToast] = useState(false)
+  const [settingsProfileError, setSettingsProfileError] = useState<string | null>(null)
+  const [savingProfile, setSavingProfile] = useState(false)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -75,12 +76,13 @@ export const AccountPage: React.FC = () => {
   // Load orders
   useEffect(() => {
     if (isAuthenticated) {
-      setOrders(orderService.getUserOrders())
+      orderService.fetchMyOrders().then(setOrders)
     }
   }, [isAuthenticated])
 
   useEffect(() => {
     if (user?.name) setSettingsName(user.name)
+    if (user?.email) setSettingsEmail(user.email)
     if (user?.phone) setSettingsPhone(user.phone)
   }, [user])
 
@@ -105,18 +107,31 @@ export const AccountPage: React.FC = () => {
     )
   }
 
-  const handleSaveSettingsProfile = (e: React.FormEvent) => {
+  const handleSaveSettingsProfile = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!settingsName.trim()) return
-    updateProfile({
-      name: settingsName,
-      phone: settingsPhone,
+    setSettingsProfileError(null)
+    setSettingsProfileToast(false)
+
+    if (!settingsName.trim() || !settingsEmail.trim()) return
+
+    setSavingProfile(true)
+    const res = await updateProfile({
+      name: settingsName.trim(),
+      email: settingsEmail.trim().toLowerCase(),
+      phone: settingsPhone.trim(),
     })
+    setSavingProfile(false)
+
+    if (!res.success) {
+      setSettingsProfileError(res.error || 'Unable to update profile details.')
+      return
+    }
+
     setSettingsProfileToast(true)
     setTimeout(() => setSettingsProfileToast(false), 3000)
   }
 
-  const handleUpdatePassword = (e: React.FormEvent) => {
+  const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault()
     setPassError(null)
     setPassSuccess(null)
@@ -127,6 +142,12 @@ export const AccountPage: React.FC = () => {
     }
     if (newPassword !== confirmPassword) {
       setPassError('New password and confirmation password do not match.')
+      return
+    }
+
+    const res = await changePassword(currentPassword, newPassword)
+    if (!res.success) {
+      setPassError(res.error || 'Unable to update password.')
       return
     }
 
@@ -259,77 +280,10 @@ export const AccountPage: React.FC = () => {
                 </button>
               </div>
             </nav>
-
-            {/* Client Concierge Desk Box */}
-            <div className="bg-ivory-light border border-chocolate/15 p-5 shadow-subtle text-xs space-y-2">
-              <div className="flex items-center gap-2 text-champagne-dark font-bold uppercase tracking-wider text-[11px]">
-                <Clock className="w-3.5 h-3.5" />
-                <span>Atelier Concierge Desk</span>
-              </div>
-              <p className="text-espresso/70 leading-relaxed">
-                Need bespoke ring re-sizing, custom engraving, or chain adjustments?
-              </p>
-              <div className="pt-1">
-                <a
-                  href="mailto:concierge@shinyjewellery.com"
-                  className="font-bold text-chocolate hover:text-champagne-dark underline inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <Mail className="w-3.5 h-3.5 text-champagne-dark" />
-                  <span>concierge@shinyjewellery.com</span>
-                </a>
-              </div>
-            </div>
           </aside>
 
           {/* ==================== RIGHT COLUMN: DYNAMIC CANVAS ==================== */}
           <main className="lg:col-span-8 space-y-8">
-            {/* Metrics Ribbon */}
-            <div className="grid grid-cols-3 gap-2 sm:gap-4">
-              <div
-                onClick={() => {
-                  setActiveTab('orders')
-                  setOrderFilter('shipped')
-                }}
-                className="bg-ivory-light border border-chocolate/15 p-3 sm:p-4 shadow-subtle cursor-pointer hover:border-chocolate transition-colors group"
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[9px] sm:text-[10px] uppercase font-bold tracking-luxury text-espresso/60 truncate">In Transit</span>
-                  <Truck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-700 shrink-0" />
-                </div>
-                <div className="flex items-baseline gap-2 mt-1">
-                  <span className="font-serif text-xl sm:text-2xl text-chocolate font-bold">{activeShipmentsCount}</span>
-                  {activeShipmentsCount > 0 && (
-                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-                  )}
-                </div>
-              </div>
-
-              <div
-                onClick={() => {
-                  setActiveTab('orders')
-                  setOrderFilter('delivered')
-                }}
-                className="bg-ivory-light border border-chocolate/15 p-3 sm:p-4 shadow-subtle cursor-pointer hover:border-chocolate transition-colors group"
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[9px] sm:text-[10px] uppercase font-bold tracking-luxury text-espresso/60 truncate">Delivered</span>
-                  <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-700 shrink-0" />
-                </div>
-                <p className="font-serif text-xl sm:text-2xl text-chocolate font-bold mt-1">{deliveredCount}</p>
-              </div>
-
-              <div
-                onClick={() => setActiveTab('wishlist')}
-                className="bg-ivory-light border border-chocolate/15 p-3 sm:p-4 shadow-subtle cursor-pointer hover:border-chocolate transition-colors group"
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[9px] sm:text-[10px] uppercase font-bold tracking-luxury text-espresso/60 truncate">Wishlist</span>
-                  <Heart className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-champagne-dark shrink-0" />
-                </div>
-                <p className="font-serif text-xl sm:text-2xl text-chocolate font-bold mt-1">{wishlistCount}</p>
-              </div>
-            </div>
-
             {/* ==================== TAB 1: ORDER HISTORY ==================== */}
             {activeTab === 'orders' && (
               <motion.div
@@ -471,15 +425,15 @@ export const AccountPage: React.FC = () => {
                         {/* Order Items */}
                         <div className="p-4 sm:p-5 divide-y divide-chocolate/10">
                           {order.items.map((item, idx) => (
-                            <div key={idx} className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between gap-4">
-                              <div className="flex items-center gap-4">
+                            <div key={idx} className="py-3.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                                 <img
                                   src={item.image}
                                   alt={item.name}
                                   className="w-16 h-18 sm:w-18 sm:h-20 object-cover border border-chocolate/20 flex-shrink-0 shadow-sm"
                                 />
-                                <div>
-                                  <h4 className="font-serif text-base text-chocolate font-medium">{item.name}</h4>
+                                <div className="min-w-0">
+                                  <h4 className="font-serif text-base text-chocolate font-medium truncate">{item.name}</h4>
                                   <p className="text-xs text-espresso/70 mt-0.5">
                                     Variant: <strong className="text-chocolate font-medium">{item.selectedColor}</strong>
                                     {item.selectedSize && ` • ${item.selectedSize}`}
@@ -490,11 +444,11 @@ export const AccountPage: React.FC = () => {
                                 </div>
                               </div>
 
-                              <div className="text-right">
+                              <div className="text-left sm:text-right shrink-0 pl-20 sm:pl-0">
                                 <span className="font-price font-bold text-chocolate text-base block">
                                   {formatPrice(item.price * item.quantity)}
                                 </span>
-                                <span className="text-[11px] text-emerald-800 font-medium flex items-center justify-end gap-1 mt-0.5">
+                                <span className="text-[11px] text-emerald-800 font-medium inline-flex items-center sm:justify-end gap-1 mt-0.5">
                                   <ShieldCheck className="w-3 h-3 text-emerald-700" /> Lifetime Color Guarantee
                                 </span>
                               </div>
@@ -552,7 +506,7 @@ export const AccountPage: React.FC = () => {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                   {/* Card 1: Personal Dossier */}
-                  <div className="bg-ivory-light border border-chocolate/20 p-6 sm:p-7 shadow-luxury space-y-5">
+                  <div className="bg-ivory-light border border-chocolate/20 p-4 sm:p-7 shadow-luxury space-y-5">
                     <div className="flex items-center justify-between pb-3 border-b border-chocolate/10">
                       <div>
                         <h3 className="font-serif text-lg text-chocolate font-medium">Personal Information</h3>
@@ -560,6 +514,12 @@ export const AccountPage: React.FC = () => {
                       </div>
                       <User className="w-5 h-5 text-champagne-dark" />
                     </div>
+
+                    {settingsProfileError && (
+                      <div className="p-3 bg-red-50 border border-red-200 text-xs text-red-700">
+                        {settingsProfileError}
+                      </div>
+                    )}
 
                     {settingsProfileToast && (
                       <div className="p-3 bg-emerald-50 border border-emerald-300 text-xs text-emerald-800 flex items-center gap-2">
@@ -595,30 +555,27 @@ export const AccountPage: React.FC = () => {
 
                       <div>
                         <label className="block uppercase font-bold text-espresso/70 mb-1">Account Email</label>
-                        <div className="relative">
-                          <input
-                            type="email"
-                            disabled
-                            value={user?.email || ''}
-                            className="w-full bg-ivory/50 border border-chocolate/10 px-3.5 py-2.5 text-espresso/60 cursor-not-allowed pr-20"
-                          />
-                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] uppercase font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 border border-emerald-300">
-                            Verified
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-espresso/50 mt-1">Tied to your private jewellery purchase records.</p>
+                        <input
+                          type="email"
+                          required
+                          value={settingsEmail}
+                          onChange={(e) => setSettingsEmail(e.target.value)}
+                          placeholder="concierge@shinyjewellery.com"
+                          className="w-full bg-ivory border border-chocolate/20 px-3.5 py-2.5 focus:outline-none focus:border-chocolate"
+                        />
+                        <p className="text-[11px] text-espresso/50 mt-1">Must be unique to your SHINY account.</p>
                       </div>
 
                       <div className="pt-2">
-                        <Button variant="primary" size="sm" className="w-full justify-center">
-                          <span>Save Profile Changes</span>
+                        <Button variant="primary" size="sm" disabled={savingProfile} className="w-full justify-center">
+                          <span>{savingProfile ? 'Saving Changes...' : 'Save Profile Changes'}</span>
                         </Button>
                       </div>
                     </form>
                   </div>
 
                   {/* Card 2: Security & Password */}
-                  <div className="bg-ivory-light border border-chocolate/20 p-6 sm:p-7 shadow-luxury space-y-5">
+                  <div className="bg-ivory-light border border-chocolate/20 p-4 sm:p-7 shadow-luxury space-y-5">
                     <div className="flex items-center justify-between pb-3 border-b border-chocolate/10">
                       <div>
                         <h3 className="font-serif text-lg text-chocolate font-medium">Update Password</h3>
@@ -687,7 +644,7 @@ export const AccountPage: React.FC = () => {
                 </div>
 
                 {/* Account Session & Sign Out Card */}
-                <div className="bg-ivory-light border border-chocolate/20 p-6 shadow-luxury flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="bg-ivory-light border border-chocolate/20 p-4 sm:p-6 shadow-luxury flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <h3 className="font-serif text-lg text-chocolate font-medium">Session & Sign Out</h3>
                     <p className="text-xs text-espresso/60 mt-0.5">
@@ -823,7 +780,7 @@ export const AccountPage: React.FC = () => {
                 initial={{ opacity: 0, scale: 0.95, y: 15 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                className="relative w-full max-w-lg bg-ivory border border-champagne/40 shadow-luxury-lg p-6 sm:p-8 z-10 font-sans"
+                className="relative w-full max-w-lg max-h-[90vh] overflow-y-auto bg-ivory border border-champagne/40 shadow-luxury-lg p-4 sm:p-8 z-10 font-sans"
               >
                 <button
                   onClick={() => setTrackingOrder(null)}
@@ -922,7 +879,7 @@ export const AccountPage: React.FC = () => {
                 initial={{ opacity: 0, scale: 0.95, y: 15 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: 15 }}
-                className="relative w-full max-w-2xl bg-ivory border border-champagne/40 shadow-luxury-lg p-6 sm:p-8 z-10 font-sans max-h-[90vh] overflow-y-auto"
+                className="relative w-full max-w-2xl bg-ivory border border-champagne/40 shadow-luxury-lg p-4 sm:p-8 z-10 font-sans max-h-[90vh] overflow-y-auto"
               >
                 <button
                   onClick={() => setInvoiceOrder(null)}
@@ -933,20 +890,20 @@ export const AccountPage: React.FC = () => {
                 </button>
 
                 {/* Printable Invoice Header */}
-                <div className="flex items-start justify-between pb-6 border-b border-chocolate/20">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-6 border-b border-chocolate/20">
                   <div>
                     <h2 className="font-serif text-3xl text-chocolate font-normal">SHINY</h2>
                     <p className="text-[11px] uppercase tracking-luxury text-champagne-dark font-bold mt-0.5">
                       Anti-Tarnish Jewellery Atelier
                     </p>
-                    <p className="text-[11px] text-espresso/60 mt-1">
+                    <p className="text-[11px] text-espresso/60 mt-1 break-words">
                       108 Marine Drive, Penthouse 4, Mumbai, MH 400020
                       <br />
                       GSTIN: 27AABCS1429B1Z8 • contact@shinyjewellery.com
                     </p>
                   </div>
-                  <div className="text-right">
-                    <span className="text-xs uppercase font-bold text-chocolate bg-champagne/20 px-2.5 py-1 border border-champagne/40 block mb-1">
+                  <div className="sm:text-right self-start sm:self-auto">
+                    <span className="inline-block text-xs uppercase font-bold text-chocolate bg-champagne/20 px-2.5 py-1 border border-champagne/40 mb-1">
                       Tax Invoice
                     </span>
                     <p className="text-xs text-espresso/80 font-mono font-bold">INV-{invoiceOrder.orderId}</p>
@@ -961,7 +918,7 @@ export const AccountPage: React.FC = () => {
                 </div>
 
                 {/* Bill To & Ship To */}
-                <div className="grid grid-cols-2 gap-6 py-4 border-b border-chocolate/10 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 py-4 border-b border-chocolate/10 text-xs">
                   <div>
                     <span className="text-[10px] uppercase font-bold tracking-wider text-espresso/60 block">Billed & Shipped To:</span>
                     <strong className="text-chocolate font-medium">{invoiceOrder.shippingAddress.fullName}</strong>
@@ -973,7 +930,7 @@ export const AccountPage: React.FC = () => {
                       Phone: {invoiceOrder.shippingAddress.phone}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="sm:text-right">
                     <span className="text-[10px] uppercase font-bold tracking-wider text-espresso/60 block">Payment Mode:</span>
                     <strong className="text-chocolate font-medium">{invoiceOrder.paymentMethod}</strong>
                     <p className="text-emerald-800 font-bold mt-0.5">Status: Paid & Verified</p>
@@ -981,8 +938,8 @@ export const AccountPage: React.FC = () => {
                 </div>
 
                 {/* Line Items Table */}
-                <div className="py-4 border-b border-chocolate/10">
-                  <table className="w-full text-left text-xs font-sans">
+                <div className="py-4 border-b border-chocolate/10 overflow-x-auto">
+                  <table className="w-full text-left text-xs font-sans min-w-[440px]">
                     <thead>
                       <tr className="border-b border-chocolate/15 text-[10px] uppercase tracking-luxury text-espresso/60">
                         <th className="pb-2">Description</th>

@@ -1,7 +1,7 @@
 import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ProductFiltersState } from '../../types'
-import { Filter, Check, Droplets, X } from 'lucide-react'
+import { Filter, Check, X } from 'lucide-react'
 import { formatPrice } from '../../utils/cn'
 
 interface ProductFiltersProps {
@@ -50,7 +50,7 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
     filters.inStockOnly ||
     filters.onlyNewArrivals ||
     filters.onlyBestSellers ||
-    filters.priceRange[0] > 1000 ||
+    filters.priceRange[0] > 0 ||
     filters.priceRange[1] < 4000
 
   return (
@@ -164,7 +164,7 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
                   {/* Quick Price Tier Presets */}
                   <div className="grid grid-cols-3 gap-1.5 pt-1">
                     {[
-                      { label: '< ₹2,000', range: [1000, 2000] as [number, number] },
+                      { label: '< ₹2,000', range: [0, 2000] as [number, number] },
                       { label: '₹2k – 3k', range: [2000, 3000] as [number, number] },
                       { label: '> ₹3,000', range: [3000, 4000] as [number, number] },
                     ].map((tier, idx) => {
@@ -190,16 +190,16 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
 
                   <input
                     type="range"
-                    min="1000"
+                    min="0"
                     max="4000"
                     step="100"
                     value={filters.priceRange[1]}
-                    onChange={(e) => onPriceChange([filters.priceRange[0], Number(e.target.value)])}
+                    onChange={(e) => onPriceChange([0, Number(e.target.value)])}
                     className="w-full accent-chocolate cursor-pointer mt-2"
                   />
 
                   <div className="flex items-center justify-between text-xs text-espresso/60 font-price">
-                    <span>{formatPrice(1000)}</span>
+                    <span>{formatPrice(0)}</span>
                     <span>{formatPrice(4000)}</span>
                   </div>
                 </div>
@@ -250,17 +250,6 @@ export const ProductFilters: React.FC<ProductFiltersProps> = ({
                       </span>
                     </label>
                   </div>
-                </div>
-
-                {/* Anti-Tarnish Assurance Card */}
-                <div className="bg-ivory-light border border-champagne/40 p-4 space-y-1.5 shadow-subtle">
-                  <div className="flex items-center gap-2 text-xs font-bold text-chocolate uppercase tracking-wide">
-                    <Droplets className="w-3.5 h-3.5 text-champagne-dark" />
-                    <span>100% Anti-Tarnish Guarantee</span>
-                  </div>
-                  <p className="text-xs text-espresso/70 leading-relaxed font-normal">
-                    Vacuum PVD 18K real gold fused onto 316L medical-grade stainless steel. Zero green skin, lifetime color assurance.
-                  </p>
                 </div>
               </div>
             </div>

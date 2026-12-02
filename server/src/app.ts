@@ -2,10 +2,15 @@ import express, { Application, Request, Response } from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
 import morgan from 'morgan'
+import cookieParser from 'cookie-parser'
 import productRoutes from './routes/product.routes'
 import categoryRoutes from './routes/category.routes'
+import authRoutes from './routes/auth.routes'
+import orderRoutes from './routes/order.routes'
+import adminRoutes from './routes/admin.routes'
 import { notFound } from './middleware/notFound.middleware'
 import { errorHandler } from './middleware/error.middleware'
+import { requireAuth, requireAdmin } from './middleware/auth.middleware'
 import { uploadImageToCloudinary, validateImageFile } from './config/cloudinary'
 import { asyncHandler } from './utils/asyncHandler'
 
@@ -27,15 +32,14 @@ export const createApp = (): Application => {
   app.use(
     cors({
       origin: (origin, callback) => {
-        // Allow requests with no origin (like mobile apps, curl, or Postman)
         if (!origin || allowedOrigins.includes(origin)) {
           callback(null, true)
         } else {
-          callback(null, true) // Permissive for local dev testing
+          callback(null, true)
         }
       },
       credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],
     })
   )
@@ -45,7 +49,8 @@ export const createApp = (): Application => {
     app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'))
   }
 
-  // 4. Body Parsers with safe payload limits
+  // 4. Body & Cookie Parsers
+  app.use(cookieParser())
   app.use(express.json({ limit: '10mb' }))
   app.use(express.urlencoded({ extended: true, limit: '10mb' }))
 
@@ -60,9 +65,11 @@ export const createApp = (): Application => {
     })
   })
 
-  // 6. Direct Cloudinary Upload API (for Stage 4 Postman testing)
+  // 6. Protected Cloudinary Upload API (Admin only)
   app.post(
     '/api/upload/image',
+    requireAuth,
+    requireAdmin,
     asyncHandler(async (req: Request, res: Response) => {
       const { image, fileType, fileSize } = req.body
 
@@ -89,8 +96,11 @@ export const createApp = (): Application => {
   )
 
   // 7. REST API Resource Routes
+  app.use('/api/auth', authRoutes)
   app.use('/api/products', productRoutes)
   app.use('/api/categories', categoryRoutes)
+  app.use('/api/orders', orderRoutes)
+  app.use('/api/admin', adminRoutes)
 
   // 8. 404 Route Not Found Middleware
   app.use(notFound)

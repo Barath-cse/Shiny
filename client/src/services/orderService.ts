@@ -1,5 +1,34 @@
 import { CartItem, PromoCode } from '../types'
 import { AVAILABLE_PROMO_CODES } from '../context/CartContext'
+import { api, ApiClientError } from './api'
+
+export interface TrackOrderResult {
+  orderNumber: string
+  status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
+  paymentStatus: 'pending' | 'paid' | 'failed' | 'refunded'
+  paymentMethod: string
+  total: number
+  carrier: string
+  trackingNumber: string | null
+  estimatedDelivery: string
+  createdAt: string
+  destination?: {
+    city: string
+    state: string
+  }
+  items: {
+    name: string
+    quantity: number
+    selectedSize?: string
+    selectedColor?: string
+    image?: string
+  }[]
+  statusHistory: {
+    status: string
+    note?: string
+    changedAt: string
+  }[]
+}
 
 export interface UserAddress {
   id: string
@@ -153,6 +182,53 @@ const DEFAULT_SEED_ORDERS: OrderRecord[] = [
 
 export const orderService = {
   async createOrder(payload: OrderPayload): Promise<OrderRecord> {
+    try {
+      const apiRes = await api.post<{ success: boolean; data: any }>('/orders', {
+        items: payload.items.map((item) => ({
+          productId: item.product.id,
+          quantity: item.quantity,
+          selectedSize: item.selectedSize,
+          selectedColor: item.selectedColor,
+        })),
+        shippingAddress: payload.shippingAddress,
+        paymentMethod:
+          payload.paymentMethod === 'upi'
+            ? 'UPI (Instant QR)'
+            : payload.paymentMethod === 'card'
+            ? 'Credit / Debit Card'
+            : payload.paymentMethod === 'cod'
+            ? 'Cash on Delivery (COD)'
+            : payload.paymentMethod,
+        promoCode: payload.promoCode,
+      })
+
+      if (apiRes.success && apiRes.data) {
+        const o = apiRes.data
+        const mapped: OrderRecord = {
+          orderId: o.orderNumber,
+          createdAt: o.createdAt,
+          items: o.items,
+          subtotal: o.subtotal,
+          shipping: o.shipping,
+          discount: o.discount,
+          total: o.total,
+          promoCode: o.promoCode,
+          shippingAddress: o.shippingAddress,
+          paymentMethod: o.paymentMethod,
+          paymentStatus: o.paymentStatus === 'paid' ? 'Paid' : 'Pending',
+          status: o.status,
+          trackingNumber: o.trackingNumber,
+          carrier: o.carrier,
+          estimatedDelivery: o.estimatedDelivery,
+        }
+        const existing = this.getUserOrders()
+        localStorage.setItem('shiny_orders', JSON.stringify([mapped, ...existing]))
+        return mapped
+      }
+    } catch {
+      // Fall back to local storage order record when offline/decoupled
+    }
+
     const formattedItems: OrderItemDetail[] = payload.items.map((item) => ({
       productId: item.product.id,
       name: item.product.name,
@@ -197,6 +273,99 @@ export const orderService = {
     }
 
     return newOrder
+  },
+
+  async trackOrder(orderNumber: string, contact: string): Promise<TrackOrderResult> {
+    const cleanOrder = orderNumber.trim().replace(/^#/, '').toUpperCase()
+    const cleanContact = contact.trim().toLowerCase()
+
+    try {
+      const qs = new URLSearchParams({ orderNumber: cleanOrder, contact: contact.trim() })
+      const res = await api.get<{ success: boolean; data: TrackOrderResult }>(
+        `/orders/track?${qs.toString()}`
+      )
+      if (res.success && res.data) {
+        return res.data
+      }
+    } catch (err: any) {
+      // Surface real backend 400/404 validation errors, only fall back when offline/503
+      if (err instanceof ApiClientError && err.status !== 0 && err.status !== 503) {
+        throw err
+      }
+    }
+
+    // Local fallback
+    const localOrders = this.getUserOrders()
+    const contactDigits = cleanContact.replace(/\D/g, '')
+    const found = localOrders.find((o) => {
+      const idMatches = o.orderId.toUpperCase() === cleanOrder
+      const phoneDigits = (o.shippingAddress?.phone || '').replace(/\D/g, '')
+      const phoneMatches = contactDigits.length >= 10 && phoneDigits.endsWith(contactDigits.slice(-10))
+      return idMatches && (phoneMatches || cleanContact.includes('@'))
+    })
+
+    if (!found) {
+      throw new Error(`No order found matching #${cleanOrder} with those contact details.`)
+    }
+
+    return {
+      orderNumber: found.orderId,
+      status: found.status,
+      paymentStatus: found.paymentStatus === 'Paid' ? 'paid' : 'pending',
+      paymentMethod: found.paymentMethod,
+      total: found.total,
+      carrier: found.carrier || 'BlueDart Air Express',
+      trackingNumber: found.trackingNumber || null,
+      estimatedDelivery: found.estimatedDelivery || '3–5 working days',
+      createdAt: found.createdAt,
+      destination: found.shippingAddress
+        ? { city: found.shippingAddress.city, state: found.shippingAddress.state }
+        : undefined,
+      items: found.items.map((item) => ({
+        name: item.name,
+        quantity: item.quantity,
+        selectedSize: item.selectedSize,
+        selectedColor: item.selectedColor,
+        image: item.image,
+      })),
+      statusHistory: [
+        {
+          status: found.status,
+          note: `Current status: ${found.status}`,
+          changedAt: found.createdAt,
+        },
+      ],
+    }
+  },
+
+  async fetchMyOrders(): Promise<OrderRecord[]> {
+    try {
+      const res = await api.get<{ success: boolean; data: any[] }>('/orders/my')
+      if (res.success && Array.isArray(res.data)) {
+        const mapped: OrderRecord[] = res.data.map((o) => ({
+          orderId: o.orderNumber,
+          createdAt: o.createdAt,
+          items: o.items,
+          subtotal: o.subtotal,
+          shipping: o.shipping,
+          discount: o.discount,
+          total: o.total,
+          promoCode: o.promoCode,
+          shippingAddress: o.shippingAddress,
+          paymentMethod: o.paymentMethod,
+          paymentStatus: o.paymentStatus === 'paid' ? 'Paid' : 'Pending',
+          status: o.status,
+          trackingNumber: o.trackingNumber,
+          carrier: o.carrier,
+          estimatedDelivery: o.estimatedDelivery,
+        }))
+        localStorage.setItem('shiny_orders', JSON.stringify(mapped))
+        return mapped
+      }
+    } catch {
+      // Fallback to local orders if decoupled
+    }
+    return this.getUserOrders()
   },
 
   getUserOrders(): OrderRecord[] {

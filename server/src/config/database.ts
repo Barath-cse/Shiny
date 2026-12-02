@@ -2,6 +2,10 @@ import mongoose from 'mongoose'
 
 let isConnected = false
 
+export const isDatabaseConnected = (): boolean => {
+  return mongoose.connection.readyState === 1
+}
+
 export const connectDatabase = async (): Promise<void> => {
   const uri = process.env.MONGODB_URI
 
@@ -38,7 +42,6 @@ export const disconnectDatabase = async (): Promise<void> => {
   }
 }
 
-// Graceful process termination handling
 process.on('SIGINT', async () => {
   await disconnectDatabase()
   process.exit(0)

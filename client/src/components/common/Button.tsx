@@ -74,7 +74,7 @@ export const Button: React.FC<ButtonProps> = ({
         </span>
       )}
 
-      <span className="relative z-10">{children}</span>
+      <span className="relative z-10 inline-flex items-center justify-center gap-1.5">{children}</span>
 
       {icon && iconPosition === 'right' && (
         <span className="ml-2.5 transition-transform duration-300 group-hover:translate-x-1">
