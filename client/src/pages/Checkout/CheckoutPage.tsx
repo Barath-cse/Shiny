@@ -1,17 +1,17 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect, useMemo, useRef } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import {
   Lock,
   CheckCircle2,
   PackageCheck,
-  ShieldCheck,
   ArrowRight,
   ArrowLeft,
   Sparkles,
   ShoppingBag,
+  X,
 } from 'lucide-react'
 import { useCart } from '../../context/CartContext'
-import { useAuth } from '../../context/AuthContext'
+import { useAuth, SavedAddress } from '../../context/AuthContext'
 import { formatPrice } from '../../utils/cn'
 import { Button } from '../../components/common/Button'
 import { orderService } from '../../services/orderService'
@@ -21,7 +21,7 @@ import { PayViaSection, PaymentMethodType } from '../../components/checkout/PayV
 import { CheckoutOrderSummary } from '../../components/checkout/CheckoutOrderSummary'
 
 export const CheckoutPage: React.FC = () => {
-  const { user, isAuthenticated } = useAuth()
+  const { user, isAuthenticated, saveUserAddress, deleteUserAddress } = useAuth()
   const {
     items,
     total,
@@ -36,25 +36,104 @@ export const CheckoutPage: React.FC = () => {
 
   const [placedOrderNumber, setPlacedOrderNumber] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [showPaymentSection, setShowPaymentSection] = useState(false)
+  const [selectedSavedAddressId, setSelectedSavedAddressId] = useState<string | null>(null)
+  const hasAutoFilledAddressRef = useRef(false)
+
+  const savedAddresses: SavedAddress[] = useMemo(() => {
+    if (user?.savedAddresses && user.savedAddresses.length > 0) {
+      return user.savedAddresses
+    }
+    return orderService.getUserAddresses(user?.id).map((a) => ({
+      id: a.id,
+      flatNo: a.addressLine1,
+      street: a.addressLine2 || '',
+      city: a.city,
+      state: a.state || 'Tamil Nadu',
+      pinCode: a.postalCode,
+      label: a.label,
+      isDefault: a.isDefault,
+    }))
+  }, [user?.savedAddresses, user?.id])
+
+  useEffect(() => {
+    if (!showPaymentSection) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        setShowPaymentSection(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [showPaymentSection, isSubmitting])
 
   // 1. Customer Details State
   const [customerDetails, setCustomerDetails] = useState<CustomerDetails>({
     fullName: user?.name || '',
-    phone: user?.phone?.replace(/\D/g, '') || '',
+    phone: (user?.phone?.replace(/\D/g, '') || '').slice(-10),
     email: user?.email || '',
   })
   const [customerErrors, setCustomerErrors] = useState<CustomerErrors>({})
 
-  // 2. Delivery Address State - starts empty for manual input
-  const [addressDetails, setAddressDetails] = useState<DeliveryAddressDetails>({
-    flatNo: '',
-    street: '',
-    city: '',
-    state: '',
-    pinCode: '',
-    saveAddress: false,
-  })
+  // 2. Delivery Address State - auto-fills saved default address or falls back to Tamil Nadu
+  const initialDefaultAddress = savedAddresses.find((a) => a.isDefault) || savedAddresses[0]
+  const [addressDetails, setAddressDetails] = useState<DeliveryAddressDetails>(() =>
+    initialDefaultAddress
+      ? {
+          flatNo: initialDefaultAddress.flatNo,
+          street: initialDefaultAddress.street,
+          city: initialDefaultAddress.city,
+          state: initialDefaultAddress.state || 'Tamil Nadu',
+          pinCode: initialDefaultAddress.pinCode,
+          saveAddress: true,
+        }
+      : {
+          flatNo: '',
+          street: '',
+          city: '',
+          state: 'Tamil Nadu',
+          pinCode: '',
+          saveAddress: false,
+        }
+  )
   const [addressErrors, setAddressErrors] = useState<AddressErrors>({})
+
+  useEffect(() => {
+    if (user) {
+      setCustomerDetails((prev) => ({
+        fullName: prev.fullName || user.name || '',
+        phone: prev.phone || (user.phone?.replace(/\D/g, '') || '').slice(-10),
+        email: prev.email || user.email || '',
+      }))
+    }
+  }, [user])
+
+  useEffect(() => {
+    if (hasAutoFilledAddressRef.current || savedAddresses.length === 0) return
+    const def = savedAddresses.find((a) => a.isDefault) || savedAddresses[0]
+    if (!def) return
+
+    hasAutoFilledAddressRef.current = true
+    setSelectedSavedAddressId(def.id)
+    setAddressDetails((prev) =>
+      prev.flatNo || prev.street || prev.city || prev.pinCode
+        ? prev
+        : {
+            flatNo: def.flatNo,
+            street: def.street,
+            city: def.city,
+            state: def.state || 'Tamil Nadu',
+            pinCode: def.pinCode,
+            saveAddress: true,
+          }
+    )
+  }, [savedAddresses])
 
   // 3. Payment Method State
   const [selectedMethod, setSelectedMethod] = useState<PaymentMethodType>('upi')
@@ -67,7 +146,6 @@ export const CheckoutPage: React.FC = () => {
     name: user?.name || '',
   })
   const [selectedBank, setSelectedBank] = useState<string>('HDFC Bank')
-  const [selectedWallet, setSelectedWallet] = useState<string>('Paytm Wallet')
 
   // Validation function
   const validateForm = (): boolean => {
@@ -113,31 +191,62 @@ export const CheckoutPage: React.FC = () => {
     return isValid
   }
 
+  const persistSavedAddressIfChecked = async () => {
+    if (!addressDetails.saveAddress) return
+
+    orderService.saveAddress(
+      {
+        fullName: customerDetails.fullName.trim(),
+        phone: customerDetails.phone.trim(),
+        addressLine1: addressDetails.flatNo.trim(),
+        addressLine2: addressDetails.street.trim(),
+        city: addressDetails.city.trim(),
+        state: addressDetails.state,
+        postalCode: addressDetails.pinCode.trim(),
+        label: 'Home',
+        isDefault: true,
+      },
+      user?.id
+    )
+
+    if (isAuthenticated) {
+      await saveUserAddress({
+        flatNo: addressDetails.flatNo.trim(),
+        street: addressDetails.street.trim(),
+        city: addressDetails.city.trim(),
+        state: addressDetails.state,
+        pinCode: addressDetails.pinCode.trim(),
+        label: 'Home',
+        isDefault: true,
+      })
+    }
+  }
+
+  const handleProceedToPayment = async () => {
+    if (items.length === 0) return
+
+    if (!validateForm()) {
+      window.scrollTo({ top: 120, behavior: 'smooth' })
+      return
+    }
+
+    await persistSavedAddressIfChecked()
+    setShowPaymentSection(true)
+  }
+
   const handlePlaceOrder = async () => {
     if (items.length === 0) return
 
     const isValid = validateForm()
     if (!isValid) {
+      setShowPaymentSection(false)
       window.scrollTo({ top: 120, behavior: 'smooth' })
       return
     }
 
     setIsSubmitting(true)
 
-    // Save address if requested
-    if (addressDetails.saveAddress) {
-      orderService.saveAddress({
-        fullName: customerDetails.fullName,
-        phone: customerDetails.phone,
-        addressLine1: addressDetails.flatNo,
-        addressLine2: addressDetails.street,
-        city: addressDetails.city,
-        state: addressDetails.state,
-        postalCode: addressDetails.pinCode,
-        label: 'Home',
-        isDefault: true,
-      })
-    }
+    await persistSavedAddressIfChecked()
 
     // Determine readable payment label
     let paymentMethodLabel = 'UPI'
@@ -147,10 +256,6 @@ export const CheckoutPage: React.FC = () => {
       paymentMethodLabel = 'Credit/Debit Card'
     } else if (selectedMethod === 'netbanking') {
       paymentMethodLabel = `Net Banking (${selectedBank})`
-    } else if (selectedMethod === 'wallets') {
-      paymentMethodLabel = `Wallet (${selectedWallet})`
-    } else if (selectedMethod === 'cod') {
-      paymentMethodLabel = 'Cash on Delivery (COD)'
     }
 
     // Construct full street address
@@ -178,6 +283,7 @@ export const CheckoutPage: React.FC = () => {
     })
 
     clearCart()
+    setShowPaymentSection(false)
     setPlacedOrderNumber(order.orderId)
     setIsSubmitting(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -219,8 +325,8 @@ export const CheckoutPage: React.FC = () => {
   // Order Confirmed State
   if (placedOrderNumber) {
     return (
-      <div className="bg-ivory min-h-screen py-12 sm:py-16 px-4 font-sans">
-        <div className="max-w-xl mx-auto bg-ivory-light border border-champagne/40 p-7 sm:p-10 shadow-luxury relative overflow-hidden">
+      <div className="bg-ivory min-h-screen py-8 sm:py-16 px-4 font-sans">
+        <div className="max-w-xl mx-auto bg-ivory-light border border-champagne/40 p-5 sm:p-10 shadow-luxury relative overflow-hidden">
           {/* Top Gold Foil Accent Bar */}
           <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-champagne via-chocolate to-champagne" />
 
@@ -287,39 +393,26 @@ export const CheckoutPage: React.FC = () => {
   // Get Primary Action Button Text
   const getButtonLabel = () => {
     if (isSubmitting) return 'Securing Acquisition...'
-    if (selectedMethod === 'upi') return `Pay via UPI (${formatPrice(total)})`
     if (selectedMethod === 'card') return `Pay via Card (${formatPrice(total)})`
     if (selectedMethod === 'netbanking') return `Pay via Net Banking (${formatPrice(total)})`
-    if (selectedMethod === 'wallets') return `Pay via Wallet (${formatPrice(total)})`
-    return `Place Order via COD (${formatPrice(total)})`
+    return `Pay via UPI (${formatPrice(total)})`
   }
 
   return (
-    <div className="bg-ivory min-h-screen py-8 sm:py-12 font-sans">
+    <div className="bg-ivory min-h-screen py-5 sm:py-12 font-sans">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Navigation & Header */}
-        <div className="mb-6 pb-4 border-b border-chocolate/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <Link
-              to="/cart"
-              className="inline-flex items-center gap-1.5 text-xs uppercase tracking-luxury text-espresso/60 hover:text-chocolate font-bold transition-colors mb-2"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Shopping Bag</span>
-            </Link>
-            <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl text-chocolate font-normal">
-              Secure Checkout
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-3 text-xs text-chocolate/80">
-            <div className="flex items-center gap-1.5 bg-ivory-light border border-chocolate/15 px-3 py-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-700" />
-              <span className="font-bold text-[11px] uppercase tracking-wider">
-                100% Anti-Tarnish Lifetime Warranty
-              </span>
-            </div>
-          </div>
+        <div className="mb-5 sm:mb-6">
+          <Link
+            to="/cart"
+            className="inline-flex items-center gap-1.5 text-xs uppercase tracking-luxury text-espresso/60 hover:text-chocolate font-bold transition-colors mb-2"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Shopping Bag</span>
+          </Link>
+          <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl text-chocolate font-normal">
+            Secure Checkout
+          </h1>
         </div>
 
         {/* MOBILE COLLAPSIBLE ORDER SUMMARY (Wrappi UX) */}
@@ -336,9 +429,9 @@ export const CheckoutPage: React.FC = () => {
         />
 
         {/* 2-COLUMN CHECKOUT GRID (Desktop / Tablet) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-          {/* LEFT COLUMN: Customer Details + Delivery Address + Pay Via */}
-          <div className="lg:col-span-7 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-start">
+          {/* LEFT COLUMN: Customer Details + Delivery Address */}
+          <div className="lg:col-span-7 space-y-5 sm:space-y-6">
             {/* A. Customer details */}
             <CustomerDetailsForm
               details={customerDetails}
@@ -355,7 +448,46 @@ export const CheckoutPage: React.FC = () => {
             <DeliveryAddressForm
               address={addressDetails}
               errors={addressErrors}
+              savedAddresses={savedAddresses}
+              selectedSavedAddressId={selectedSavedAddressId}
+              onSelectSavedAddress={(saved) => {
+                hasAutoFilledAddressRef.current = true
+                setSelectedSavedAddressId(saved.id)
+                setAddressDetails({
+                  flatNo: saved.flatNo,
+                  street: saved.street,
+                  city: saved.city,
+                  state: saved.state || 'Tamil Nadu',
+                  pinCode: saved.pinCode,
+                  saveAddress: true,
+                })
+                setAddressErrors({})
+              }}
+              onUseNewAddress={() => {
+                hasAutoFilledAddressRef.current = true
+                setSelectedSavedAddressId(null)
+                setAddressDetails({
+                  flatNo: '',
+                  street: '',
+                  city: '',
+                  state: 'Tamil Nadu',
+                  pinCode: '',
+                  saveAddress: true,
+                })
+                setAddressErrors({})
+              }}
+              onDeleteSavedAddress={async (addressId) => {
+                orderService.deleteAddress(addressId, user?.id)
+                await deleteUserAddress(addressId)
+                if (selectedSavedAddressId === addressId) {
+                  setSelectedSavedAddressId(null)
+                }
+              }}
               onChange={(field, val) => {
+                hasAutoFilledAddressRef.current = true
+                if (field !== 'saveAddress') {
+                  setSelectedSavedAddressId(null)
+                }
                 setAddressDetails((prev) => ({ ...prev, [field]: val }))
                 if (addressErrors[field as keyof AddressErrors]) {
                   setAddressErrors((prev) => ({ ...prev, [field]: undefined }))
@@ -363,53 +495,18 @@ export const CheckoutPage: React.FC = () => {
               }}
             />
 
-            {/* C. Payment Section – "Pay via" (Wrappi Inspired) */}
-            <PayViaSection
-              selectedMethod={selectedMethod}
-              onSelectMethod={(m) => setSelectedMethod(m)}
-              totalAmount={total}
-              upiApp={upiApp}
-              onSelectUpiApp={(app) => setUpiApp(app)}
-              customUpiId={customUpiId}
-              onChangeCustomUpiId={(id) => setCustomUpiId(id)}
-              cardDetails={cardDetails}
-              onChangeCardDetails={(field, val) =>
-                setCardDetails((prev) => ({ ...prev, [field]: val }))
-              }
-              selectedBank={selectedBank}
-              onSelectBank={(bank) => setSelectedBank(bank)}
-              selectedWallet={selectedWallet}
-              onSelectWallet={(wallet) => setSelectedWallet(wallet)}
-            />
-
-            {/* Primary Action Button */}
-            <div className="pt-2">
+            {/* Primary Action Button (Opens Blurred Payment Overlay Above Page) */}
+            <div className="pt-1 sm:pt-2">
               <Button
                 variant="primary"
                 size="lg"
-                disabled={isSubmitting}
-                onClick={handlePlaceOrder}
-                className="w-full justify-center group shadow-luxury text-sm py-3.5"
+                icon={<ArrowRight className="w-4 h-4 shrink-0" />}
+                onClick={handleProceedToPayment}
+                className="w-full justify-center group shadow-luxury text-xs sm:text-sm py-3.5"
               >
-                {isSubmitting ? (
-                  <span className="flex items-center gap-2">
-                    <span className="w-4 h-4 border-2 border-ivory/30 border-t-ivory rounded-full animate-spin" />
-                    <span>Processing Secure Payment...</span>
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-2">
-                    <Lock className="w-4 h-4 text-champagne" />
-                    <span>{getButtonLabel()}</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                  </span>
-                )}
+                <Lock className="w-4 h-4 text-champagne shrink-0" />
+                <span>Pay ({formatPrice(total)})</span>
               </Button>
-
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] text-espresso/60 uppercase tracking-wider font-semibold text-center">
-                <span>✦ Safe & Encrypted</span>
-                <span>✦ Insured Delivery</span>
-                <span>✦ Lifetime Replacement</span>
-              </div>
             </div>
           </div>
 
@@ -429,6 +526,93 @@ export const CheckoutPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* PAYMENT OVERLAY MODAL (Appears above checkout page with blurred background) */}
+      {showPaymentSection && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 font-sans"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="checkout-payment-modal-title"
+        >
+          {/* Blurred Dimmed Backdrop */}
+          <div
+            onClick={() => !isSubmitting && setShowPaymentSection(false)}
+            className="fixed inset-0 bg-espresso/65 backdrop-blur-md transition-opacity"
+          />
+
+          {/* Modal / Mobile Bottom Sheet */}
+          <div className="relative z-10 w-full sm:max-w-xl bg-ivory-light border-t sm:border border-champagne/40 shadow-luxury-lg max-h-[92dvh] sm:max-h-[90vh] flex flex-col overflow-hidden rounded-t-xl sm:rounded-none">
+            {/* Sticky Pay Via Header */}
+            <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-b border-chocolate/10 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-6 h-6 rounded-full bg-chocolate text-ivory text-xs font-bold flex items-center justify-center font-sans shrink-0">
+                  3
+                </div>
+                <h2
+                  id="checkout-payment-modal-title"
+                  className="font-serif text-lg sm:text-xl text-chocolate font-normal truncate"
+                >
+                  Pay via
+                </h2>
+              </div>
+
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => setShowPaymentSection(false)}
+                aria-label="Close payment window"
+                className="p-1.5 text-espresso/60 hover:text-chocolate transition-colors disabled:opacity-40 shrink-0"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Scrollable Payment Options */}
+            <div className="flex-1 overflow-y-auto p-3.5 sm:p-6">
+              <PayViaSection
+                selectedMethod={selectedMethod}
+                onSelectMethod={(m) => setSelectedMethod(m)}
+                totalAmount={total}
+                upiApp={upiApp}
+                onSelectUpiApp={(app) => setUpiApp(app)}
+                customUpiId={customUpiId}
+                onChangeCustomUpiId={(id) => setCustomUpiId(id)}
+                cardDetails={cardDetails}
+                onChangeCardDetails={(field, val) =>
+                  setCardDetails((prev) => ({ ...prev, [field]: val }))
+                }
+                selectedBank={selectedBank}
+                onSelectBank={(bank) => setSelectedBank(bank)}
+              />
+            </div>
+
+            {/* Sticky Modal Footer Action */}
+            <div className="p-3.5 sm:p-5 border-t border-chocolate/15 bg-ivory-light shrink-0 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
+              <Button
+                variant="primary"
+                size="lg"
+                icon={!isSubmitting ? <ArrowRight className="w-4 h-4 shrink-0" /> : undefined}
+                disabled={isSubmitting}
+                onClick={handlePlaceOrder}
+                className="w-full justify-center group shadow-luxury text-xs sm:text-sm py-3.5"
+              >
+                {isSubmitting ? (
+                  <span className="flex items-center gap-2">
+                    <span className="w-4 h-4 border-2 border-ivory/30 border-t-ivory rounded-full animate-spin" />
+                    <span>Processing Secure Payment...</span>
+                  </span>
+                ) : (
+                  <>
+                    <Lock className="w-4 h-4 text-champagne shrink-0" />
+                    <span>{getButtonLabel()}</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

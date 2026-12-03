@@ -1,6 +1,17 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import { api, ApiClientError } from '../services/api'
 
+export interface SavedAddress {
+  id: string
+  flatNo: string
+  street: string
+  city: string
+  state: string
+  pinCode: string
+  label?: string
+  isDefault: boolean
+}
+
 export interface User {
   id: string
   name: string
@@ -9,6 +20,7 @@ export interface User {
   phone?: string
   isActive?: boolean
   lastLoginAt?: string
+  savedAddresses?: SavedAddress[]
   createdAt?: string
 }
 
@@ -23,6 +35,8 @@ interface AuthContextType {
   logout: () => Promise<void>
   updateProfile: (data: Partial<Pick<User, 'name' | 'phone' | 'email'>>) => Promise<{ success: boolean; error?: string }>
   changePassword: (currentPassword: string, newPassword: string) => Promise<{ success: boolean; error?: string }>
+  saveUserAddress: (address: Omit<SavedAddress, 'id' | 'isDefault'> & { label?: string; isDefault?: boolean }) => Promise<{ success: boolean; error?: string }>
+  deleteUserAddress: (addressId: string) => Promise<{ success: boolean; error?: string }>
   refreshSession: () => Promise<void>
 }
 
@@ -179,6 +193,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [])
 
+  const saveUserAddress = useCallback(
+    async (address: Omit<SavedAddress, 'id' | 'isDefault'> & { label?: string; isDefault?: boolean }) => {
+      try {
+        const res = await api.put<{ success: boolean; data: User }>('/auth/addresses', address)
+        if (res.success && res.data) {
+          setUser(res.data)
+          return { success: true }
+        }
+        return { success: false, error: 'Unable to save address.' }
+      } catch (err: any) {
+        return { success: false, error: err.message || 'Unable to save address.' }
+      }
+    },
+    []
+  )
+
+  const deleteUserAddress = useCallback(async (addressId: string) => {
+    try {
+      const res = await api.delete<{ success: boolean; data: User }>(
+        `/auth/addresses/${encodeURIComponent(addressId)}`
+      )
+      if (res.success && res.data) {
+        setUser(res.data)
+        return { success: true }
+      }
+      return { success: false, error: 'Unable to remove address.' }
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Unable to remove address.' }
+    }
+  }, [])
+
   return (
     <AuthContext.Provider
       value={{
@@ -192,6 +237,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         updateProfile,
         changePassword,
+        saveUserAddress,
+        deleteUserAddress,
         refreshSession,
       }}
     >

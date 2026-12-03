@@ -1,7 +1,7 @@
 import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Link, useNavigate } from 'react-router-dom'
-import { X, ArrowRight, ShieldCheck, ShoppingBag } from 'lucide-react'
+import { X, ArrowRight, ShoppingBag } from 'lucide-react'
 import { useCart } from '../../context/CartContext'
 import { useAuth } from '../../context/AuthContext'
 import { formatPrice } from '../../utils/cn'
@@ -18,12 +18,10 @@ export const CartDrawer: React.FC = () => {
     subtotal,
     totalCount,
     remainingForFreeShipping,
-    freeShippingThreshold,
   } = useCart()
 
   const navigate = useNavigate()
   const { isAuthenticated } = useAuth()
-  const shippingProgress = Math.min(100, (subtotal / freeShippingThreshold) * 100)
 
   const handleProceedToCheckout = () => {
     setIsCartOpen(false)
@@ -72,34 +70,6 @@ export const CartDrawer: React.FC = () => {
               >
                 <X className="w-5 h-5 stroke-[1.8]" />
               </button>
-            </div>
-
-            {/* Free Shipping Progress Indicator */}
-            <div className="bg-ivory-light px-5 py-3.5 border-b border-chocolate/10 font-sans">
-              <div className="flex items-center justify-between text-xs sm:text-sm mb-1.5">
-                <span className="text-chocolate font-medium">
-                  {remainingForFreeShipping === 0 ? (
-                    <span className="text-emerald-800 font-bold flex items-center gap-1.5">
-                      🎉 Complimentary Express Delivery Unlocked!
-                    </span>
-                  ) : (
-                    <>
-                      Add{' '}
-                      <strong className="text-chocolate font-price font-normal text-sm sm:text-base">
-                        {formatPrice(remainingForFreeShipping)}
-                      </strong>{' '}
-                      more for free shipping
-                    </>
-                  )}
-                </span>
-                <span className="text-espresso/60 font-bold">{Math.round(shippingProgress)}%</span>
-              </div>
-              <div className="w-full h-1.5 bg-chocolate/10 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-champagne transition-all duration-500 ease-out"
-                  style={{ width: `${shippingProgress}%` }}
-                />
-              </div>
             </div>
 
             {/* Items List */}
@@ -186,17 +156,12 @@ export const CartDrawer: React.FC = () => {
                   <Button
                     variant="primary"
                     size="md"
+                    icon={<ArrowRight className="w-3.5 h-3.5 shrink-0" />}
                     className="justify-center text-xs group"
                     onClick={handleProceedToCheckout}
                   >
                     <span>Checkout</span>
-                    <ArrowRight className="w-3.5 h-3.5 ml-1.5 group-hover:translate-x-1 transition-transform" />
                   </Button>
-                </div>
-
-                <div className="flex items-center justify-center gap-2 text-xs text-chocolate/85 tracking-wider uppercase pt-1 font-semibold">
-                  <ShieldCheck className="w-4 h-4 text-champagne-dark" />
-                  <span>100% Anti-Tarnish Guarantee</span>
                 </div>
               </div>
             )}

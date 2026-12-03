@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react'
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { Product } from '../types'
 import { getProductById } from '../data/products'
-import { storageService } from '../services/storage'
+import { productService } from '../services/productService'
+import { storageService, getNormalizedProductId, normalizeProduct } from '../services/storage'
 import { useNotification } from './NotificationContext'
 import { useCart } from './CartContext'
 
@@ -9,6 +10,7 @@ interface WishlistContextType {
   wishlistIds: string[]
   wishlistItems: Product[]
   wishlistCount: number
+  isLoading: boolean
   isInWishlist: (productId: string) => boolean
   toggleWishlist: (product: Product) => void
   addToWishlist: (product: Product) => void
@@ -22,47 +24,149 @@ const WishlistContext = createContext<WishlistContextType | undefined>(undefined
 
 export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [wishlistIds, setWishlistIds] = useState<string[]>(() => storageService.loadWishlist())
+  const [productMap, setProductMap] = useState<Record<string, Product>>(() =>
+    storageService.loadWishlistProducts()
+  )
+  const [isLoading, setIsLoading] = useState<boolean>(() => {
+    const initialIds = storageService.loadWishlist()
+    const cached = storageService.loadWishlistProducts()
+    return initialIds.some((id) => !cached[id] && !getProductById(id))
+  })
+
+  const wishlistIdsRef = useRef<string[]>(wishlistIds)
+  wishlistIdsRef.current = wishlistIds
+
   const { showToast } = useNotification()
   const { addToCart } = useCart()
 
-  // Save to storage
+  // Persist wishlist IDs
   useEffect(() => {
     storageService.saveWishlist(wishlistIds)
   }, [wishlistIds])
 
-  // Rehydrate full product models from trusted product data
+  // Persist cached product snapshots only for items currently in wishlist
+  useEffect(() => {
+    const activeCache: Record<string, Product> = {}
+    for (const id of wishlistIds) {
+      const resolved = productMap[id] || getProductById(id)
+      if (resolved) activeCache[id] = normalizeProduct(resolved)
+    }
+    storageService.saveWishlistProducts(activeCache)
+  }, [wishlistIds, productMap])
+
+  // Hydrate live prices, stock, and uncached MongoDB products on mount
+  useEffect(() => {
+    let isMounted = true
+
+    productService
+      .getCatalog()
+      .then(({ products: liveProducts, fromRemote }) => {
+        if (!isMounted) return
+
+        const liveById = new Map<string, Product>()
+        for (const raw of liveProducts) {
+          const normalized = normalizeProduct(raw)
+          if (normalized.id) liveById.set(normalized.id, normalized)
+        }
+
+        setProductMap((prev) => {
+          let changed = false
+          const next: Record<string, Product> = { ...prev }
+          for (const id of wishlistIdsRef.current) {
+            const liveProd = liveById.get(id)
+            if (liveProd) {
+              const existing = prev[id]
+              if (
+                !existing ||
+                existing.price !== liveProd.price ||
+                existing.stock !== liveProd.stock ||
+                existing.name !== liveProd.name
+              ) {
+                next[id] = liveProd
+                changed = true
+              }
+            }
+          }
+          return changed ? next : prev
+        })
+
+        // Prune IDs only when live backend confirmed they no longer exist in either live or static catalogue
+        if (fromRemote) {
+          setWishlistIds((prev) => {
+            const filtered = prev.filter((id) => liveById.has(id) || Boolean(getProductById(id)))
+            return filtered.length === prev.length ? prev : filtered
+          })
+        }
+      })
+      .catch(() => {
+        // Keep existing cached products when backend is unreachable
+      })
+      .finally(() => {
+        if (isMounted) setIsLoading(false)
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  // Rehydrate full product models from live map, cached snapshots, or local fallback
   const wishlistItems = useMemo(() => {
     return wishlistIds
-      .map((id) => getProductById(id))
+      .map((id) => productMap[id] || getProductById(id))
       .filter((p): p is Product => p !== undefined)
-  }, [wishlistIds])
+  }, [wishlistIds, productMap])
+
+  const resolveProduct = useCallback(
+    (productId: string): Product | undefined => {
+      const normalizedId = productId.trim()
+      return productMap[normalizedId] || getProductById(normalizedId)
+    },
+    [productMap]
+  )
 
   const isInWishlist = useCallback(
-    (productId: string) => wishlistIds.includes(productId),
+    (productId: string) => {
+      const normalizedId = productId?.trim()
+      return normalizedId ? wishlistIds.includes(normalizedId) : false
+    },
     [wishlistIds]
   )
 
   const addToWishlist = useCallback(
     (product: Product) => {
-      if (wishlistIds.includes(product.id)) return
+      const normalized = normalizeProduct(product)
+      const id = normalized.id
+      if (!id) return
 
-      setWishlistIds((prev) => [...prev, product.id])
+      setProductMap((prev) => ({ ...prev, [id]: normalized }))
+
+      if (wishlistIdsRef.current.includes(id)) return
+
+      setWishlistIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
       showToast({
         title: 'Saved to Wishlist',
-        message: `${product.name} was added to your curated list.`,
-        image: product.images?.[0] || product.image,
+        message: `${normalized.name} was added to your curated list.`,
+        image: normalized.images?.[0] || normalized.image,
         type: 'success',
         actionLabel: 'View Wishlist',
         actionUrl: '/wishlist',
       })
     },
-    [wishlistIds, showToast]
+    [showToast]
   )
 
   const removeFromWishlist = useCallback(
     (productId: string) => {
-      const product = getProductById(productId)
-      setWishlistIds((prev) => prev.filter((id) => id !== productId))
+      const id = productId.trim()
+      const product = resolveProduct(id)
+
+      setWishlistIds((prev) => prev.filter((itemId) => itemId !== id))
+      setProductMap((prev) => {
+        if (!(id in prev)) return prev
+        const { [id]: _removed, ...rest } = prev
+        return rest
+      })
 
       showToast({
         title: 'Removed from Wishlist',
@@ -70,32 +174,41 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         type: 'info',
       })
     },
-    [showToast]
+    [resolveProduct, showToast]
   )
 
   const toggleWishlist = useCallback(
     (product: Product) => {
-      if (wishlistIds.includes(product.id)) {
-        removeFromWishlist(product.id)
+      const id = getNormalizedProductId(product)
+      if (!id) return
+
+      if (wishlistIdsRef.current.includes(id)) {
+        removeFromWishlist(id)
       } else {
         addToWishlist(product)
       }
     },
-    [wishlistIds, addToWishlist, removeFromWishlist]
+    [addToWishlist, removeFromWishlist]
   )
 
   const moveToCart = useCallback(
     (product: Product, selectedSize?: string, selectedColor?: string): boolean => {
-      const defaultSize = selectedSize || product.availableSizes?.[0] || 'Regular'
-      const defaultColor = selectedColor || product.availableColors?.[0] || '18K Gold'
+      const normalized = normalizeProduct(product)
+      const defaultSize = selectedSize || normalized.availableSizes?.[0] || 'Regular'
+      const defaultColor = selectedColor || normalized.availableColors?.[0] || '18K Gold'
 
-      const added = addToCart(product, 1, defaultSize, defaultColor, true)
+      const added = addToCart(normalized, 1, defaultSize, defaultColor, true)
       if (added) {
-        setWishlistIds((prev) => prev.filter((id) => id !== product.id))
+        setWishlistIds((prev) => prev.filter((id) => id !== normalized.id))
+        setProductMap((prev) => {
+          if (!(normalized.id in prev)) return prev
+          const { [normalized.id]: _removed, ...rest } = prev
+          return rest
+        })
         showToast({
           title: 'Moved to Shopping Bag',
-          message: `${product.name} (${defaultSize} • ${defaultColor})`,
-          image: product.images?.[0] || product.image,
+          message: `${normalized.name} (${defaultSize} • ${defaultColor})`,
+          image: normalized.images?.[0] || normalized.image,
           type: 'success',
           actionLabel: 'View Bag',
           actionUrl: '/cart',
@@ -108,24 +221,33 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   )
 
   const moveAllToCart = useCallback((): number => {
-    let count = 0
+    const movedIds = new Set<string>()
     const inStockItems = wishlistItems.filter((p) => p.stock > 0)
 
     for (const prod of inStockItems) {
-      const defaultSize = prod.availableSizes?.[0] || 'Regular'
-      const defaultColor = prod.availableColors?.[0] || '18K Gold'
-      const success = addToCart(prod, 1, defaultSize, defaultColor, true)
-      if (success) count++
+      const normalized = normalizeProduct(prod)
+      const defaultSize = normalized.availableSizes?.[0] || 'Regular'
+      const defaultColor = normalized.availableColors?.[0] || '18K Gold'
+      const success = addToCart(normalized, 1, defaultSize, defaultColor, true)
+      if (success && normalized.id) {
+        movedIds.add(normalized.id)
+      }
     }
 
+    const count = movedIds.size
     if (count > 0) {
-      // Remove all moved items from wishlist
-      const movedIds = new Set(inStockItems.map((p) => p.id))
       setWishlistIds((prev) => prev.filter((id) => !movedIds.has(id)))
+      setProductMap((prev) => {
+        const next = { ...prev }
+        for (const id of movedIds) {
+          delete next[id]
+        }
+        return next
+      })
 
       showToast({
         title: 'All Items Moved to Bag',
-        message: `${count} pieces have been transferred to your shopping bag.`,
+        message: `${count} ${count === 1 ? 'piece has' : 'pieces have'} been transferred to your shopping bag.`,
         type: 'success',
         actionLabel: 'View Bag',
         actionUrl: '/cart',
@@ -143,6 +265,7 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const clearWishlist = useCallback(() => {
     setWishlistIds([])
+    setProductMap({})
     storageService.clearWishlist()
     showToast({
       title: 'Wishlist Cleared',
@@ -151,24 +274,38 @@ export const WishlistProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     })
   }, [showToast])
 
-  return (
-    <WishlistContext.Provider
-      value={{
-        wishlistIds,
-        wishlistItems,
-        wishlistCount: wishlistIds.length,
-        isInWishlist,
-        toggleWishlist,
-        addToWishlist,
-        removeFromWishlist,
-        moveToCart,
-        moveAllToCart,
-        clearWishlist,
-      }}
-    >
-      {children}
-    </WishlistContext.Provider>
+  const wishlistCount = isLoading ? wishlistIds.length : wishlistItems.length
+
+  const value = useMemo(
+    () => ({
+      wishlistIds,
+      wishlistItems,
+      wishlistCount,
+      isLoading,
+      isInWishlist,
+      toggleWishlist,
+      addToWishlist,
+      removeFromWishlist,
+      moveToCart,
+      moveAllToCart,
+      clearWishlist,
+    }),
+    [
+      wishlistIds,
+      wishlistItems,
+      wishlistCount,
+      isLoading,
+      isInWishlist,
+      toggleWishlist,
+      addToWishlist,
+      removeFromWishlist,
+      moveToCart,
+      moveAllToCart,
+      clearWishlist,
+    ]
   )
+
+  return <WishlistContext.Provider value={value}>{children}</WishlistContext.Provider>
 }
 
 export const useWishlist = () => {

@@ -21,6 +21,10 @@ export interface ApiResponse<T> {
   }
 }
 
+const CATALOG_CACHE_TTL_MS = 15_000
+let catalogCache: { products: Product[]; fromRemote: boolean; fetchedAt: number } | null = null
+let catalogInFlight: Promise<{ products: Product[]; fromRemote: boolean }> | null = null
+
 export const productService = {
   /**
    * Retrieves products with query filtering & pagination.
@@ -99,11 +103,70 @@ export const productService = {
   },
 
   /**
+   * Retrieves all active products across paginated backend responses.
+   * Deduplicates concurrent calls and caches briefly to avoid redundant mount requests.
+   */
+  async getCatalog(forceRefresh = false): Promise<{ products: Product[]; fromRemote: boolean }> {
+    const now = Date.now()
+    if (!forceRefresh && catalogCache && now - catalogCache.fetchedAt < CATALOG_CACHE_TTL_MS) {
+      return { products: catalogCache.products, fromRemote: catalogCache.fromRemote }
+    }
+
+    if (!forceRefresh && catalogInFlight) {
+      return catalogInFlight
+    }
+
+    catalogInFlight = (async () => {
+      try {
+        const firstPage = await api.get<ApiResponse<Product[]>>('/products?limit=50&page=1')
+        if (firstPage && firstPage.success && Array.isArray(firstPage.data)) {
+          const mapItem = (p: any): Product => ({
+            ...p,
+            id: p.id || p._id?.toString(),
+          })
+          const allProducts: Product[] = firstPage.data.map(mapItem)
+          const totalPages = firstPage.pagination?.totalPages || 1
+
+          if (totalPages > 1) {
+            const remainingPages = await Promise.all(
+              Array.from({ length: totalPages - 1 }, (_, idx) =>
+                api.get<ApiResponse<Product[]>>(`/products?limit=50&page=${idx + 2}`)
+              )
+            )
+            for (const pageRes of remainingPages) {
+              if (pageRes && pageRes.success && Array.isArray(pageRes.data)) {
+                allProducts.push(...pageRes.data.map(mapItem))
+              }
+            }
+          }
+
+          catalogCache = { products: allProducts, fromRemote: true, fetchedAt: Date.now() }
+          return { products: allProducts, fromRemote: true }
+        }
+      } catch (err: any) {
+        console.info('[productService] Backend API offline or unreachable; serving local anti-tarnish catalogue:', err.message)
+      }
+
+      const fallback = { products: [...localProducts], fromRemote: false }
+      catalogCache = { ...fallback, fetchedAt: Date.now() }
+      return fallback
+    })().finally(() => {
+      catalogInFlight = null
+    })
+
+    return catalogInFlight
+  },
+
+  /**
    * Retrieves a single product by its ID.
    */
   async getProductById(id: string): Promise<Product | undefined> {
+    const localMatch = getLocalById(id)
+    if (localMatch) return localMatch
+
     try {
-      return getLocalById(id)
+      const { products } = await this.getCatalog()
+      return products.find((p) => p.id === id)
     } catch {
       return undefined
     }

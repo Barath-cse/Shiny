@@ -14,7 +14,6 @@
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     color: #1B1918;
     background-color: #F4EBDD;
-    scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }

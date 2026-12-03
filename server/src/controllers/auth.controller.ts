@@ -94,3 +94,23 @@ export const resetPassword = asyncHandler(async (req: Request, res: Response) =>
     message: 'Your password has been reset. Please sign in with your new password.',
   })
 })
+
+export const saveAddress = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const user = await authService.saveAddress(req.user!.id, req.body)
+
+  res.status(200).json({
+    success: true,
+    message: 'Delivery address saved for future checkouts.',
+    data: user,
+  })
+})
+
+export const deleteAddress = asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+  const user = await authService.deleteAddress(req.user!.id, String(req.params.id))
+
+  res.status(200).json({
+    success: true,
+    message: 'Delivery address removed.',
+    data: user,
+  })
+})

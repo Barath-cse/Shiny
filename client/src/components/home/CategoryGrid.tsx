@@ -1,5 +1,4 @@
 import React from 'react'
-import { motion } from 'framer-motion'
 import { categories } from '../../data/categories'
 import { SectionHeading } from '../common/SectionHeading'
 
@@ -20,16 +19,12 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({ onSelectCategory }) 
 
         {/* 4 Clean Editorial Category Cards - Reduced & uniform on mobile */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-          {categories.map((category, index) => (
-            <motion.div
+          {categories.map((category) => (
+            <div
               key={category.id}
-              initial={{ opacity: 0, y: 15 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: index * 0.08, ease: 'easeOut' }}
               onClick={() => onSelectCategory && onSelectCategory(category.slug)}
               id={category.slug}
-              className="group relative cursor-pointer overflow-hidden bg-ivory border border-chocolate/15 flex flex-col aspect-square shrink-0 shadow-subtle hover:shadow-luxury transition-all duration-500 rounded-sm"
+              className="group relative cursor-pointer overflow-hidden bg-ivory border border-chocolate/15 flex flex-col aspect-square shrink-0 shadow-subtle hover:shadow-luxury transition-shadow duration-300 rounded-sm"
               style={{ aspectRatio: '1 / 1' }}
             >
               {/* Category Image - Consistent uniform sizing */}
@@ -37,7 +32,9 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({ onSelectCategory }) 
                 <img
                   src={category.image}
                   alt={category.name}
-                  className="w-full h-full object-cover object-center transform group-hover:scale-105 transition-transform duration-700 ease-out"
+                  loading="lazy"
+                  decoding="async"
+                  className="w-full h-full object-cover object-center transform group-hover:scale-105 transition-transform duration-500 ease-out"
                 />
                 {/* Clean Bottom Gradient */}
                 <div className="absolute inset-0 bg-gradient-to-t from-espresso/80 via-espresso/20 to-transparent transition-opacity duration-300 group-hover:opacity-90" />
@@ -53,7 +50,7 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({ onSelectCategory }) 
                   <span className="transform translate-x-0 group-hover:translate-x-1 transition-transform">→</span>
                 </div>
               </div>
-            </motion.div>
+            </div>
           ))}
         </div>
       </div>

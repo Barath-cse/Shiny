@@ -1,3 +1,4 @@
+import dns from 'dns'
 import mongoose from 'mongoose'
 
 let isConnected = false
@@ -19,6 +20,14 @@ export const connectDatabase = async (): Promise<void> => {
 
   try {
     if (isConnected) return
+
+    // On some Windows networks Node c-ares defaults to loopback DNS (127.0.0.1), causing SRV ECONNREFUSED
+    if (
+      uri.startsWith('mongodb+srv://') &&
+      dns.getServers().every((s) => s === '127.0.0.1' || s === '::1')
+    ) {
+      dns.setServers(['8.8.8.8', '1.1.1.1'])
+    }
 
     mongoose.set('strictQuery', true)
 

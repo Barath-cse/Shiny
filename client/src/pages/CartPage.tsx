@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
-import { Trash2, ArrowRight } from 'lucide-react'
+import { Trash2, ArrowRight, ArrowLeft } from 'lucide-react'
 import { useCart } from '../context/CartContext'
 import { CartItem } from '../components/cart/CartItem'
 import { CartSummary } from '../components/cart/CartSummary'
@@ -9,7 +9,7 @@ import { products } from '../data/products'
 import { ProductCard } from '../components/product/ProductCard'
 
 export const CartPage: React.FC = () => {
-  const { items, removeFromCart, updateQuantity, clearCart, totalCount } = useCart()
+  const { items, removeFromCart, updateQuantity, clearCart } = useCart()
 
   // Featured recommendations for cart upsell (first 3 bestsellers not already in cart)
   const cartProductIds = new Set(items.map((i) => i.product.id))
@@ -28,34 +28,26 @@ export const CartPage: React.FC = () => {
   }
 
   return (
-    <div className="bg-ivory min-h-screen py-6 sm:py-12">
+    <div className="bg-ivory min-h-screen py-5 sm:py-12 font-sans">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Breadcrumb Navigation */}
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center space-x-2 text-xs uppercase tracking-luxury text-espresso/60 mb-4 sm:mb-6 font-semibold"
-        >
-          <Link to="/" className="hover:text-chocolate transition-colors">
-            Home
-          </Link>
-          <span>/</span>
-          <span className="text-chocolate">Shopping Bag</span>
-        </nav>
-
-        {/* Page Header */}
-        <div className="flex items-end justify-between gap-3 pb-4 sm:pb-6 mb-6 sm:mb-8 border-b border-chocolate/15">
+        {/* Navigation & Header */}
+        <div className="mb-5 sm:mb-6 flex items-end justify-between gap-3">
           <div>
-            <h1 className="font-serif text-2xl sm:text-4xl lg:text-5xl font-normal text-chocolate tracking-tight">
+            <Link
+              to="/shop"
+              className="inline-flex items-center gap-1.5 text-xs uppercase tracking-luxury text-espresso/60 hover:text-chocolate font-bold transition-colors mb-2"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Shop</span>
+            </Link>
+            <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl text-chocolate font-normal">
               Shopping Bag
             </h1>
-            <p className="text-[11px] sm:text-sm font-sans text-espresso/70 mt-1 uppercase tracking-wider font-semibold">
-              {totalCount} {totalCount === 1 ? 'handcrafted piece' : 'handcrafted pieces'} in your selection
-            </p>
           </div>
 
           <button
             onClick={clearCart}
-            className="text-[11px] sm:text-xs font-sans uppercase tracking-luxury text-espresso/60 hover:text-red-700 transition-colors flex items-center gap-1.5 shrink-0 pb-0.5"
+            className="text-[11px] sm:text-xs font-sans uppercase tracking-luxury text-espresso/60 hover:text-red-700 transition-colors flex items-center gap-1.5 shrink-0 pb-1"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Clear Bag</span>

@@ -4,18 +4,15 @@ import {
   Smartphone,
   CreditCard,
   Building2,
-  Wallet,
-  Banknote,
   Check,
   Copy,
   CheckCheck,
   ShieldCheck,
-  Lock,
   ChevronDown,
 } from 'lucide-react'
 import { formatPrice } from '../../utils/cn'
 
-export type PaymentMethodType = 'upi' | 'card' | 'netbanking' | 'wallets' | 'cod'
+export type PaymentMethodType = 'upi' | 'card' | 'netbanking'
 
 interface PayViaSectionProps {
   selectedMethod: PaymentMethodType
@@ -34,8 +31,6 @@ interface PayViaSectionProps {
   onChangeCardDetails: (field: string, value: string) => void
   selectedBank: string
   onSelectBank: (bank: string) => void
-  selectedWallet: string
-  onSelectWallet: (wallet: string) => void
 }
 
 const POPULAR_BANKS = [
@@ -63,13 +58,6 @@ const ALL_INDIAN_BANKS = [
   'Yes Bank',
 ]
 
-const POPULAR_WALLETS = [
-  { id: 'paytm', name: 'Paytm Wallet' },
-  { id: 'phonepe', name: 'PhonePe Wallet' },
-  { id: 'amazonpay', name: 'Amazon Pay' },
-  { id: 'mobikwik', name: 'MobiKwik' },
-]
-
 export const PayViaSection: React.FC<PayViaSectionProps> = ({
   selectedMethod,
   onSelectMethod,
@@ -82,8 +70,6 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
   onChangeCardDetails,
   selectedBank,
   onSelectBank,
-  selectedWallet,
-  onSelectWallet,
 }) => {
   const [showQrCode, setShowQrCode] = useState(false)
   const [copiedUpi, setCopiedUpi] = useState(false)
@@ -96,27 +82,7 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
   }
 
   return (
-    <div className="bg-ivory-light border border-chocolate/15 p-5 sm:p-7 shadow-subtle">
-      {/* Section Header */}
-      <div className="flex items-center justify-between pb-3.5 mb-5 border-b border-chocolate/10">
-        <div className="flex items-center gap-2.5">
-          <div className="w-6 h-6 rounded-full bg-chocolate text-ivory text-xs font-bold flex items-center justify-center font-sans">
-            3
-          </div>
-          <div>
-            <h2 className="font-serif text-lg sm:text-xl text-chocolate font-normal">
-              Pay via
-            </h2>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5 text-[11px] font-sans uppercase tracking-luxury text-emerald-800 font-bold bg-emerald-50 px-2.5 py-1 border border-emerald-200/60">
-          <Lock className="w-3 h-3 text-emerald-700" />
-          <span>256-Bit Encrypted</span>
-        </div>
-      </div>
-
-      {/* Payment Options Accordion List */}
-      <div className="space-y-3 font-sans">
+    <div className="space-y-3 font-sans">
         {/* ========================================================= */}
         {/* 1. UPI PAYMENT (Expandable, Desktop QR + Mobile App Flow) */}
         {/* ========================================================= */}
@@ -130,11 +96,11 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
           {/* Header Row */}
           <div
             onClick={() => onSelectMethod('upi')}
-            className="p-4 flex items-center justify-between cursor-pointer select-none"
+            className="p-3 sm:p-4 flex items-center justify-between gap-2 cursor-pointer select-none"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div
-                className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
+                className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
                   selectedMethod === 'upi'
                     ? 'border-chocolate bg-chocolate'
                     : 'border-chocolate/30 bg-ivory'
@@ -145,28 +111,28 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded bg-champagne/20 flex items-center justify-center text-chocolate">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded bg-champagne/20 flex items-center justify-center text-chocolate shrink-0">
                   <Smartphone className="w-4 h-4 text-chocolate" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                     <span className="font-serif font-bold text-sm text-chocolate">
                       UPI Payment
                     </span>
-                    <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 bg-champagne/30 text-chocolate rounded">
+                    <span className="text-[9px] sm:text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 bg-champagne/30 text-chocolate rounded">
                       Fastest
                     </span>
                   </div>
-                  <p className="text-[11px] text-espresso/60 mt-0.5">
+                  <p className="text-[11px] text-espresso/60 mt-0.5 truncate">
                     Google Pay, PhonePe, Paytm, QR & UPI ID
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="text-right flex items-center gap-3">
-              <span className="font-price font-bold text-sm text-chocolate">
+            <div className="text-right flex items-center gap-2 sm:gap-3 shrink-0">
+              <span className="font-price font-bold text-xs sm:text-sm text-chocolate">
                 {formatPrice(totalAmount)}
               </span>
               <ChevronDown
@@ -439,11 +405,11 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
           {/* Header */}
           <div
             onClick={() => onSelectMethod('card')}
-            className="p-4 flex items-center justify-between cursor-pointer select-none"
+            className="p-3 sm:p-4 flex items-center justify-between gap-2 cursor-pointer select-none"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div
-                className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
+                className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
                   selectedMethod === 'card'
                     ? 'border-chocolate bg-chocolate'
                     : 'border-chocolate/30 bg-ivory'
@@ -454,15 +420,15 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded bg-champagne/20 flex items-center justify-center text-chocolate">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded bg-champagne/20 flex items-center justify-center text-chocolate shrink-0">
                   <CreditCard className="w-4 h-4 text-chocolate" />
                 </div>
-                <div>
-                  <span className="font-serif font-bold text-sm text-chocolate">
+                <div className="min-w-0">
+                  <span className="font-serif font-bold text-sm text-chocolate block">
                     Credit / Debit Card
                   </span>
-                  <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-espresso/60 font-semibold uppercase tracking-wider">
+                  <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px] text-espresso/60 font-semibold uppercase tracking-wider">
                     <span>Visa</span>
                     <span>•</span>
                     <span>MasterCard</span>
@@ -476,7 +442,7 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
             </div>
 
             <ChevronDown
-              className={`w-4 h-4 text-chocolate/50 transition-transform duration-200 ${
+              className={`w-4 h-4 text-chocolate/50 transition-transform duration-200 shrink-0 ${
                 selectedMethod === 'card' ? 'rotate-180' : ''
               }`}
             />
@@ -484,7 +450,7 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
 
           {/* Expanded Content for Card */}
           {selectedMethod === 'card' && (
-            <div className="p-4 sm:p-5 border-t border-chocolate/10 bg-ivory/40 space-y-3.5 text-xs">
+            <div className="p-3.5 sm:p-5 border-t border-chocolate/10 bg-ivory/40 space-y-3.5 text-xs">
               <div>
                 <label className="block text-espresso/70 font-bold uppercase tracking-wider text-[11px] mb-1">
                   Card Number
@@ -492,6 +458,7 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
                 <div className="relative">
                   <input
                     type="text"
+                    inputMode="numeric"
                     maxLength={19}
                     value={cardDetails.number}
                     onChange={(e) => {
@@ -503,9 +470,9 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
                       onChangeCardDetails('number', parts.join(' '))
                     }}
                     placeholder="4532 8901 2345 6789"
-                    className="w-full px-3.5 py-2.5 bg-ivory border border-chocolate/20 text-chocolate text-xs placeholder:text-espresso/40 focus:outline-none focus:border-chocolate font-sans"
+                    className="w-full pl-3.5 pr-24 py-2.5 bg-ivory border border-chocolate/20 text-chocolate text-xs placeholder:text-espresso/40 focus:outline-none focus:border-chocolate font-sans"
                   />
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 opacity-60">
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 opacity-60 pointer-events-none">
                     <span className="text-[10px] font-bold text-chocolate uppercase">RuPay / Visa</span>
                   </div>
                 </div>
@@ -583,11 +550,11 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
           {/* Header */}
           <div
             onClick={() => onSelectMethod('netbanking')}
-            className="p-4 flex items-center justify-between cursor-pointer select-none"
+            className="p-3 sm:p-4 flex items-center justify-between gap-2 cursor-pointer select-none"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div
-                className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
+                className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors shrink-0 ${
                   selectedMethod === 'netbanking'
                     ? 'border-chocolate bg-chocolate'
                     : 'border-chocolate/30 bg-ivory'
@@ -598,15 +565,15 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
                 )}
               </div>
 
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded bg-champagne/20 flex items-center justify-center text-chocolate">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded bg-champagne/20 flex items-center justify-center text-chocolate shrink-0">
                   <Building2 className="w-4 h-4 text-chocolate" />
                 </div>
-                <div>
-                  <span className="font-serif font-bold text-sm text-chocolate">
+                <div className="min-w-0">
+                  <span className="font-serif font-bold text-sm text-chocolate block">
                     Net Banking
                   </span>
-                  <p className="text-[11px] text-espresso/60 mt-0.5">
+                  <p className="text-[11px] text-espresso/60 mt-0.5 truncate">
                     HDFC, SBI, ICICI, Axis & 40+ Indian banks
                   </p>
                 </div>
@@ -614,7 +581,7 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
             </div>
 
             <ChevronDown
-              className={`w-4 h-4 text-chocolate/50 transition-transform duration-200 ${
+              className={`w-4 h-4 text-chocolate/50 transition-transform duration-200 shrink-0 ${
                 selectedMethod === 'netbanking' ? 'rotate-180' : ''
               }`}
             />
@@ -669,148 +636,6 @@ export const PayViaSection: React.FC<PayViaSectionProps> = ({
             </div>
           )}
         </div>
-
-        {/* ========================================================= */}
-        {/* 4. WALLETS                                               */}
-        {/* ========================================================= */}
-        <div
-          className={`border transition-all overflow-hidden ${
-            selectedMethod === 'wallets'
-              ? 'border-chocolate bg-ivory shadow-subtle'
-              : 'border-chocolate/15 bg-ivory/60 hover:border-chocolate/40'
-          }`}
-        >
-          {/* Header */}
-          <div
-            onClick={() => onSelectMethod('wallets')}
-            className="p-4 flex items-center justify-between cursor-pointer select-none"
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
-                  selectedMethod === 'wallets'
-                    ? 'border-chocolate bg-chocolate'
-                    : 'border-chocolate/30 bg-ivory'
-                }`}
-              >
-                {selectedMethod === 'wallets' && (
-                  <div className="w-1.5 h-1.5 rounded-full bg-ivory" />
-                )}
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded bg-champagne/20 flex items-center justify-center text-chocolate">
-                  <Wallet className="w-4 h-4 text-chocolate" />
-                </div>
-                <div>
-                  <span className="font-serif font-bold text-sm text-chocolate">
-                    Wallets
-                  </span>
-                  <p className="text-[11px] text-espresso/60 mt-0.5">
-                    Paytm, PhonePe, Amazon Pay, MobiKwik
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <ChevronDown
-              className={`w-4 h-4 text-chocolate/50 transition-transform duration-200 ${
-                selectedMethod === 'wallets' ? 'rotate-180' : ''
-              }`}
-            />
-          </div>
-
-          {/* Expanded Content for Wallets */}
-          {selectedMethod === 'wallets' && (
-            <div className="p-4 sm:p-5 border-t border-chocolate/10 bg-ivory/40 space-y-2 text-xs">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-espresso/70 mb-2">
-                Select Wallet
-              </span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {POPULAR_WALLETS.map((w) => (
-                  <button
-                    key={w.id}
-                    type="button"
-                    onClick={() => onSelectWallet(w.name)}
-                    className={`p-3 text-left border text-xs font-semibold transition-all flex items-center justify-between ${
-                      selectedWallet === w.name
-                        ? 'border-chocolate bg-ivory text-chocolate shadow-2xs'
-                        : 'border-chocolate/20 bg-ivory/70 text-espresso/80 hover:border-chocolate/50'
-                    }`}
-                  >
-                    <span>{w.name}</span>
-                    {selectedWallet === w.name && (
-                      <Check className="w-3.5 h-3.5 text-chocolate shrink-0" />
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* ========================================================= */}
-        {/* 5. CASH ON DELIVERY (COD)                                 */}
-        {/* ========================================================= */}
-        <div
-          className={`border transition-all overflow-hidden ${
-            selectedMethod === 'cod'
-              ? 'border-chocolate bg-ivory shadow-subtle'
-              : 'border-chocolate/15 bg-ivory/60 hover:border-chocolate/40'
-          }`}
-        >
-          {/* Header */}
-          <div
-            onClick={() => onSelectMethod('cod')}
-            className="p-4 flex items-center justify-between cursor-pointer select-none"
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className={`w-4 h-4 rounded-full border flex items-center justify-center transition-colors ${
-                  selectedMethod === 'cod'
-                    ? 'border-chocolate bg-chocolate'
-                    : 'border-chocolate/30 bg-ivory'
-                }`}
-              >
-                {selectedMethod === 'cod' && (
-                  <div className="w-1.5 h-1.5 rounded-full bg-ivory" />
-                )}
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded bg-champagne/20 flex items-center justify-center text-chocolate">
-                  <Banknote className="w-4 h-4 text-chocolate" />
-                </div>
-                <div>
-                  <span className="font-serif font-bold text-sm text-chocolate">
-                    Cash on Delivery (COD)
-                  </span>
-                  <p className="text-[11px] text-espresso/60 mt-0.5">
-                    Pay in cash upon doorstep delivery
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <ChevronDown
-              className={`w-4 h-4 text-chocolate/50 transition-transform duration-200 ${
-                selectedMethod === 'cod' ? 'rotate-180' : ''
-              }`}
-            />
-          </div>
-
-          {/* Expanded Content for COD */}
-          {selectedMethod === 'cod' && (
-            <div className="p-4 sm:p-5 border-t border-chocolate/10 bg-ivory/40 text-xs text-espresso/80 leading-relaxed">
-              <p>
-                Please keep exact change ready of{' '}
-                <strong className="text-chocolate font-bold">{formatPrice(totalAmount)}</strong> at the time of delivery.
-                Our courier associate will confirm with an SMS / OTP prior to arrival.
-              </p>
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   )
 }

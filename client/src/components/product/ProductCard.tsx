@@ -1,5 +1,4 @@
-import React, { useState } from 'react'
-import { motion } from 'framer-motion'
+import React, { useState, memo } from 'react'
 import { Link } from 'react-router-dom'
 import { Heart, ShoppingBag, Check, ShieldCheck, Droplets } from 'lucide-react'
 import { Product } from '../../types'
@@ -12,7 +11,7 @@ interface ProductCardProps {
   product: Product
 }
 
-export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
+const ProductCardBase: React.FC<ProductCardProps> = ({ product }) => {
   const [isHovered, setIsHovered] = useState(false)
   const [isAdded, setIsAdded] = useState(false)
   const { isInWishlist, toggleWishlist } = useWishlist()
@@ -44,12 +43,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       : null
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: '-40px' }}
-      transition={{ duration: 0.45, ease: 'easeOut' }}
-      className="group relative flex flex-col h-full bg-ivory-light/50 border border-chocolate/15 hover:border-chocolate/40 transition-all duration-500 overflow-hidden shadow-subtle hover:shadow-luxury"
+    <div
+      className="group relative flex flex-col h-full bg-ivory-light/50 border border-chocolate/15 hover:border-chocolate/40 transition-colors duration-300 overflow-hidden shadow-subtle hover:shadow-luxury"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
@@ -63,23 +58,25 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <img
           src={mainImage}
           alt={product.name}
-          className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-700 ease-out ${
+          decoding="async"
+          loading="lazy"
+          className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity transition-transform duration-500 ease-out ${
             isHovered && hoverImg !== mainImage
               ? 'scale-105 opacity-0'
               : 'scale-100 opacity-100'
           }`}
-          loading="lazy"
         />
 
         {/* Secondary Hover Image (Angle or On-body) */}
-        {hoverImg && (
+        {hoverImg && hoverImg !== mainImage && (
           <img
             src={hoverImg}
             alt={`${product.name} angle view`}
-            className={`absolute inset-0 w-full h-full object-cover object-center transition-all duration-700 ease-out ${
+            decoding="async"
+            loading="lazy"
+            className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity transition-transform duration-500 ease-out ${
               isHovered ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
             }`}
-            loading="lazy"
           />
         )}
 
@@ -102,7 +99,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
         {/* Shower Safe micro-tag */}
         <div className="absolute bottom-3 left-3 z-10 hidden sm:block pointer-events-none">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-ivory/95 backdrop-blur-md text-[11px] uppercase tracking-wider text-chocolate font-semibold border border-chocolate/15 shadow-sm">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-ivory/95 text-[11px] uppercase tracking-wider text-chocolate font-semibold border border-chocolate/15 shadow-sm">
             <Droplets className="w-3 h-3 text-champagne-dark" />
             Shower Safe
           </span>
@@ -110,12 +107,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
         {/* Wishlist Button */}
         <button
+          type="button"
           onClick={handleWishlist}
           aria-label={inWishlist ? 'Remove from wishlist' : 'Add to wishlist'}
-          className={`absolute top-2 right-2 sm:top-3 sm:right-3 z-20 w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-all duration-300 ${
+          className={`absolute top-2 right-2 sm:top-3 sm:right-3 z-20 w-7 h-7 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-transform duration-200 ${
             inWishlist
               ? 'bg-chocolate text-ivory shadow-md scale-105'
-              : 'bg-ivory/90 text-chocolate hover:bg-ivory hover:scale-110 shadow-sm backdrop-blur-sm'
+              : 'bg-ivory/95 text-chocolate hover:bg-ivory hover:scale-110 shadow-sm'
           }`}
         >
           <Heart
@@ -210,6 +208,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
         {/* Mobile Quick Add Button */}
         <button
+          type="button"
           onClick={handleAddToCart}
           disabled={isAdded || product.stock === 0}
           className={`sm:hidden mt-2 w-full py-1.5 px-2 text-[10px] font-sans uppercase font-bold tracking-wider flex items-center justify-center gap-1.5 transition-colors shadow-sm rounded-sm ${
@@ -233,6 +232,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           )}
         </button>
       </div>
-    </motion.div>
+    </div>
   )
 }
+
+export const ProductCard = memo(ProductCardBase)

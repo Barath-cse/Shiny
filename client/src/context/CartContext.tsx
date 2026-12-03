@@ -1,7 +1,8 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react'
 import { CartItem, Product, PromoCode } from '../types'
 import { getProductById } from '../data/products'
-import { storageService } from '../services/storage'
+import { productService } from '../services/productService'
+import { storageService, normalizeProduct } from '../services/storage'
 import { useNotification } from './NotificationContext'
 
 export const AVAILABLE_PROMO_CODES: PromoCode[] = [
@@ -72,6 +73,50 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     storageService.saveCart(items)
   }, [items])
 
+  // Refresh cart item stock and pricing from live backend catalog on mount
+  useEffect(() => {
+    let isMounted = true
+    productService
+      .getCatalog()
+      .then(({ products: liveProducts, fromRemote }) => {
+        if (!isMounted || !fromRemote || liveProducts.length === 0) return
+        const byId = new Map(liveProducts.map((p) => [p.id, normalizeProduct(p)]))
+        setItems((prev) => {
+          if (prev.length === 0) return prev
+          let changed = false
+          const next: CartItem[] = []
+          for (const item of prev) {
+            const live = byId.get(item.product.id)
+            if (!live) {
+              next.push(item)
+              continue
+            }
+            if (live.stock <= 0) {
+              changed = true
+              continue
+            }
+            const cappedQty = Math.min(item.quantity, live.stock)
+            if (
+              cappedQty !== item.quantity ||
+              item.product.price !== live.price ||
+              item.product.stock !== live.stock ||
+              item.product.name !== live.name
+            ) {
+              changed = true
+              next.push({ ...item, product: live, quantity: cappedQty })
+            } else {
+              next.push(item)
+            }
+          }
+          return changed ? next : prev
+        })
+      })
+      .catch(() => {})
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
   const addToCart = useCallback(
     (
       product: Product,
@@ -80,8 +125,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       selectedColor?: string,
       silent: boolean = false
     ): boolean => {
-      // 1. Fetch trusted product data
-      const trustedProduct = getProductById(product.id) || product
+      // 1. Normalize and resolve product data
+      const normalizedInput = normalizeProduct(product)
+      const trustedProduct = getProductById(normalizedInput.id) || normalizedInput
 
       // 2. Stock and availability check
       if (trustedProduct.stock <= 0) {
@@ -206,7 +252,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return
       }
 
-      const trustedProduct = getProductById(productId)
+      const currentItem = items.find((item) => item.product.id === productId)
+      const trustedProduct = getProductById(productId) || currentItem?.product
       const maxStock = trustedProduct ? trustedProduct.stock : 99
 
       if (quantity > maxStock) {
@@ -235,7 +282,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         })
       )
     },
-    [removeFromCart, showToast]
+    [items, removeFromCart, showToast]
   )
 
   const clearCart = useCallback(() => {
@@ -275,63 +322,81 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const total = Math.max(0, subtotal - discount + shipping)
 
-  const applyPromoCode = (inputCode: string) => {
-    const formatted = inputCode.trim().toUpperCase()
-    const found = AVAILABLE_PROMO_CODES.find((p) => p.code === formatted)
+  const applyPromoCode = useCallback(
+    (inputCode: string) => {
+      const formatted = inputCode.trim().toUpperCase()
+      const found = AVAILABLE_PROMO_CODES.find((p) => p.code === formatted)
 
-    if (!found) {
-      return { success: false, message: 'Invalid promo code. Please check and try again.' }
-    }
-
-    if (found.minOrder && subtotal < found.minOrder) {
-      return {
-        success: false,
-        message: `Code ${found.code} requires a minimum order of ₹${found.minOrder.toLocaleString('en-IN')}.`,
+      if (!found) {
+        return { success: false, message: 'Invalid promo code. Please check and try again.' }
       }
-    }
 
-    setAppliedPromo(found)
-    showToast({
-      title: 'Promo Code Applied!',
-      message: `${found.code}: ${found.description}`,
-      type: 'success',
-    })
-    return { success: true, message: `Promo code ${found.code} applied successfully!` }
-  }
+      if (found.minOrder && subtotal < found.minOrder) {
+        return {
+          success: false,
+          message: `Code ${found.code} requires a minimum order of ₹${found.minOrder.toLocaleString('en-IN')}.`,
+        }
+      }
 
-  const removePromoCode = () => {
+      setAppliedPromo(found)
+      showToast({
+        title: 'Promo Code Applied!',
+        message: `${found.code}: ${found.description}`,
+        type: 'success',
+      })
+      return { success: true, message: `Promo code ${found.code} applied successfully!` }
+    },
+    [subtotal, showToast]
+  )
+
+  const removePromoCode = useCallback(() => {
     setAppliedPromo(null)
     showToast({
       title: 'Promo Code Removed',
       type: 'info',
     })
-  }
+  }, [showToast])
 
-  return (
-    <CartContext.Provider
-      value={{
-        items,
-        addToCart,
-        removeFromCart,
-        updateQuantity,
-        clearCart,
-        isCartOpen,
-        setIsCartOpen,
-        totalCount,
-        subtotal,
-        shipping,
-        freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
-        remainingForFreeShipping,
-        discount,
-        appliedPromo,
-        applyPromoCode,
-        removePromoCode,
-        total,
-      }}
-    >
-      {children}
-    </CartContext.Provider>
+  const value = useMemo(
+    () => ({
+      items,
+      addToCart,
+      removeFromCart,
+      updateQuantity,
+      clearCart,
+      isCartOpen,
+      setIsCartOpen,
+      totalCount,
+      subtotal,
+      shipping,
+      freeShippingThreshold: FREE_SHIPPING_THRESHOLD,
+      remainingForFreeShipping,
+      discount,
+      appliedPromo,
+      applyPromoCode,
+      removePromoCode,
+      total,
+    }),
+    [
+      items,
+      addToCart,
+      removeFromCart,
+      updateQuantity,
+      clearCart,
+      isCartOpen,
+      totalCount,
+      subtotal,
+      shipping,
+      remainingForFreeShipping,
+      discount,
+      appliedPromo,
+      applyPromoCode,
+      removePromoCode,
+      total,
+    ]
   )
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>
 }
 
 export const useCart = () => {

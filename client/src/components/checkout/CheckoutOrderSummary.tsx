@@ -128,7 +128,7 @@ export const CheckoutOrderSummary: React.FC<CheckoutOrderSummaryProps> = ({
                   setPromoMessage(null)
                 }}
                 placeholder="Gift card or discount code"
-                className="flex-1 px-3 py-2 bg-ivory border border-chocolate/20 text-chocolate text-xs placeholder:text-espresso/45 focus:outline-none focus:border-chocolate uppercase font-sans"
+                className="flex-1 min-w-0 px-3 py-2 bg-ivory border border-chocolate/20 text-chocolate text-xs placeholder:text-espresso/45 focus:outline-none focus:border-chocolate uppercase font-sans"
               />
               <button
                 type="submit"
@@ -235,21 +235,21 @@ export const CheckoutOrderSummary: React.FC<CheckoutOrderSummaryProps> = ({
         {/* Toggle Bar */}
         <div
           onClick={() => setIsMobileOpen(!isMobileOpen)}
-          className="p-3.5 sm:p-4 flex items-center justify-between cursor-pointer select-none bg-ivory border-b border-chocolate/10"
+          className="p-3.5 sm:p-4 flex items-center justify-between gap-2 cursor-pointer select-none bg-ivory border-b border-chocolate/10"
         >
-          <div className="flex items-center gap-2 text-xs font-bold text-chocolate uppercase tracking-wider">
-            <ShoppingBag className="w-4 h-4 text-champagne-dark" />
-            <span>
+          <div className="flex items-center gap-2 text-xs font-bold text-chocolate uppercase tracking-wider min-w-0">
+            <ShoppingBag className="w-4 h-4 text-champagne-dark shrink-0" />
+            <span className="truncate">
               {isMobileOpen ? 'Hide order summary' : 'Show order summary'} ({items.length})
             </span>
             <ChevronDown
-              className={`w-3.5 h-3.5 text-chocolate transition-transform duration-200 ${
+              className={`w-3.5 h-3.5 text-chocolate transition-transform duration-200 shrink-0 ${
                 isMobileOpen ? 'rotate-180' : ''
               }`}
             />
           </div>
 
-          <div className="font-price font-bold text-base text-chocolate">
+          <div className="font-price font-bold text-base text-chocolate shrink-0">
             {formatPrice(total)}
           </div>
         </div>

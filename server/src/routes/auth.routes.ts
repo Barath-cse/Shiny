@@ -8,6 +8,8 @@ import {
   changePassword,
   forgotPassword,
   resetPassword,
+  saveAddress,
+  deleteAddress,
 } from '../controllers/auth.controller'
 import { validateRequest } from '../middleware/validate.middleware'
 import { requireAuth, requireDatabase } from '../middleware/auth.middleware'
@@ -18,6 +20,7 @@ import {
   changePasswordSchema,
   forgotPasswordSchema,
   resetPasswordSchema,
+  saveAddressSchema,
 } from '../validators/auth.validator'
 
 const router = Router()
@@ -29,6 +32,8 @@ router.post('/reset-password', requireDatabase, validateRequest(resetPasswordSch
 router.post('/logout', logout)
 router.get('/me', requireAuth, getMe)
 router.put('/profile', requireAuth, validateRequest(updateProfileSchema), updateProfile)
+router.put('/addresses', requireAuth, validateRequest(saveAddressSchema), saveAddress)
+router.delete('/addresses/:id', requireAuth, deleteAddress)
 router.put('/password', requireAuth, validateRequest(changePasswordSchema), changePassword)
 
 export default router

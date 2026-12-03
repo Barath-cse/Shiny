@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react'
+import React, { createContext, useContext, useState, useCallback, useMemo } from 'react'
 
 export interface ToastItem {
   id: string
@@ -38,11 +38,12 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     [removeToast]
   )
 
-  return (
-    <NotificationContext.Provider value={{ toasts, showToast, removeToast }}>
-      {children}
-    </NotificationContext.Provider>
+  const value = useMemo(
+    () => ({ toasts, showToast, removeToast }),
+    [toasts, showToast, removeToast]
   )
+
+  return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>
 }
 
 export const useNotification = () => {

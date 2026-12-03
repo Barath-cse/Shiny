@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Trash2, ShoppingBag, Check, AlertCircle } from 'lucide-react'
 import { Product } from '../../types'
@@ -21,7 +21,22 @@ export const WishlistItem: React.FC<WishlistItemProps> = ({ product }) => {
     product.availableColors?.[0] || '18K Gold'
   )
   const [isMoved, setIsMoved] = useState(false)
+  const [imgError, setImgError] = useState(false)
 
+  useEffect(() => {
+    if (product.availableSizes?.length && !product.availableSizes.includes(selectedSize)) {
+      setSelectedSize(product.availableSizes[0])
+    }
+    if (product.availableColors?.length && !product.availableColors.includes(selectedColor)) {
+      setSelectedColor(product.availableColors[0])
+    }
+  }, [product.availableSizes, product.availableColors, selectedSize, selectedColor])
+
+  const hasMultipleSizes = (product.availableSizes?.length ?? 0) > 1
+  const hasMultipleColors = (product.availableColors?.length ?? 0) > 1
+  const hasVariantSelectors = hasMultipleSizes || hasMultipleColors
+
+  const mainImage = product.images?.[0] || product.image || ''
   const isOutOfStock = product.stock <= 0
   const isLowStock = product.stock > 0 && product.stock <= 3
 
@@ -39,15 +54,24 @@ export const WishlistItem: React.FC<WishlistItemProps> = ({ product }) => {
   }
 
   return (
-    <div className="group flex flex-col h-full bg-ivory-light border border-chocolate/15 hover:border-chocolate/40 transition-all duration-300 shadow-subtle hover:shadow-luxury overflow-hidden font-sans">
+    <div className="group flex flex-col h-full bg-ivory-light border border-chocolate/15 hover:border-chocolate/40 transition-colors duration-200 shadow-subtle hover:shadow-luxury overflow-hidden font-sans">
       {/* Product Image - Strict 1:1 Square */}
       <div className="relative w-full aspect-square shrink-0 overflow-hidden bg-ivory/60" style={{ aspectRatio: '1 / 1' }}>
         <Link to={`/products/${product.slug}`} className="block w-full h-full">
-          <img
-            src={product.images?.[0] || product.image}
-            alt={product.name}
-            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700 ease-out"
-          />
+          {mainImage && !imgError ? (
+            <img
+              src={mainImage}
+              alt={product.name}
+              loading="lazy"
+              decoding="async"
+              onError={() => setImgError(true)}
+              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center bg-ivory-dark/40 text-chocolate/50 font-serif text-sm px-4 text-center">
+              {product.name}
+            </div>
+          )}
         </Link>
 
         {/* Badges */}
@@ -63,6 +87,7 @@ export const WishlistItem: React.FC<WishlistItemProps> = ({ product }) => {
 
         {/* Remove from wishlist button */}
         <button
+          type="button"
           onClick={() => removeFromWishlist(product.id)}
           aria-label={`Remove ${product.name} from wishlist`}
           className="absolute top-3 right-3 w-9 h-9 rounded-full bg-ivory/90 hover:bg-ivory border border-chocolate/20 text-chocolate hover:text-red-700 flex items-center justify-center transition-colors shadow-sm"
@@ -112,10 +137,10 @@ export const WishlistItem: React.FC<WishlistItemProps> = ({ product }) => {
             )}
           </div>
 
-          {/* Variant Selectors if available */}
-          {!isOutOfStock && (
+          {/* Variant Selectors if multiple options are available */}
+          {!isOutOfStock && hasVariantSelectors && (
             <div className="grid grid-cols-2 gap-2 my-3 pt-3 border-t border-chocolate/10 text-xs">
-              {product.availableSizes && product.availableSizes.length > 1 && (
+              {hasMultipleSizes && (
                 <div>
                   <label className="block text-[10px] uppercase font-bold text-espresso/60 mb-1">
                     Size:
@@ -125,7 +150,7 @@ export const WishlistItem: React.FC<WishlistItemProps> = ({ product }) => {
                     onChange={(e) => setSelectedSize(e.target.value)}
                     className="w-full bg-ivory border border-chocolate/20 px-2 py-1.5 text-xs text-chocolate font-sans focus:outline-none focus:border-chocolate"
                   >
-                    {product.availableSizes.map((size) => (
+                    {product.availableSizes!.map((size) => (
                       <option key={size} value={size}>
                         {size}
                       </option>
@@ -134,7 +159,7 @@ export const WishlistItem: React.FC<WishlistItemProps> = ({ product }) => {
                 </div>
               )}
 
-              {product.availableColors && product.availableColors.length > 1 && (
+              {hasMultipleColors && (
                 <div>
                   <label className="block text-[10px] uppercase font-bold text-espresso/60 mb-1">
                     Finish:
@@ -144,7 +169,7 @@ export const WishlistItem: React.FC<WishlistItemProps> = ({ product }) => {
                     onChange={(e) => setSelectedColor(e.target.value)}
                     className="w-full bg-ivory border border-chocolate/20 px-2 py-1.5 text-xs text-chocolate font-sans focus:outline-none focus:border-chocolate"
                   >
-                    {product.availableColors.map((color) => (
+                    {product.availableColors!.map((color) => (
                       <option key={color} value={color}>
                         {color}
                       </option>

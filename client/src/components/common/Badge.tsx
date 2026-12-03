@@ -24,7 +24,7 @@ export const Badge: React.FC<BadgeProps> = ({
     pvd:
       'bg-espresso text-champagne border border-champagne/30 font-semibold',
     outline:
-      'border border-chocolate/40 text-chocolate bg-ivory/80 backdrop-blur-sm font-semibold',
+      'border border-chocolate/40 text-chocolate bg-ivory/95 font-semibold',
     champagne:
       'bg-champagne/25 text-chocolate-dark border border-champagne/50 font-semibold',
   }

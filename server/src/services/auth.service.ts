@@ -33,6 +33,7 @@ const sanitizeUser = (user: IUser) => ({
   role: user.role,
   isActive: user.isActive,
   lastLoginAt: user.lastLoginAt,
+  savedAddresses: user.savedAddresses || [],
   createdAt: user.createdAt,
 })
 
@@ -175,5 +176,79 @@ export const authService = {
     user.resetPasswordTokenHash = undefined
     user.resetPasswordExpiresAt = undefined
     await user.save()
+  },
+
+  async saveAddress(
+    userId: string,
+    input: {
+      flatNo: string
+      street: string
+      city: string
+      state: string
+      pinCode: string
+      label?: string
+      isDefault?: boolean
+    }
+  ) {
+    const user = await User.findById(userId)
+    if (!user) {
+      throw new ApiError(404, 'User not found.')
+    }
+
+    const normalized = {
+      flatNo: input.flatNo.trim(),
+      street: input.street.trim(),
+      city: input.city.trim(),
+      state: input.state.trim(),
+      pinCode: input.pinCode.trim(),
+      label: input.label?.trim() || 'Home',
+    }
+
+    const existingList = (user.savedAddresses || []).map((a) => ({
+      id: a.id,
+      flatNo: a.flatNo,
+      street: a.street,
+      city: a.city,
+      state: a.state,
+      pinCode: a.pinCode,
+      label: a.label || 'Home',
+      isDefault: false,
+    }))
+
+    const matchIndex = existingList.findIndex(
+      (a) =>
+        a.flatNo.toLowerCase() === normalized.flatNo.toLowerCase() &&
+        a.street.toLowerCase() === normalized.street.toLowerCase() &&
+        a.city.toLowerCase() === normalized.city.toLowerCase() &&
+        a.state.toLowerCase() === normalized.state.toLowerCase() &&
+        a.pinCode === normalized.pinCode
+    )
+
+    const targetId =
+      matchIndex >= 0 ? existingList[matchIndex].id : `addr-${Date.now().toString(36)}`
+    const filtered = existingList.filter((_, idx) => idx !== matchIndex)
+
+    user.savedAddresses = [
+      { id: targetId, ...normalized, isDefault: true },
+      ...filtered,
+    ].slice(0, 10)
+
+    await user.save()
+    return sanitizeUser(user)
+  },
+
+  async deleteAddress(userId: string, addressId: string) {
+    const user = await User.findById(userId)
+    if (!user) {
+      throw new ApiError(404, 'User not found.')
+    }
+
+    const remaining = (user.savedAddresses || []).filter((a) => a.id !== addressId)
+    if (remaining.length > 0 && !remaining.some((a) => a.isDefault)) {
+      remaining[0].isDefault = true
+    }
+    user.savedAddresses = remaining
+    await user.save()
+    return sanitizeUser(user)
   },
 }

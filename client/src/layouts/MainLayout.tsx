@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, Suspense } from 'react'
 import { Outlet } from 'react-router-dom'
 import { AnnouncementBar } from '../components/navbar/AnnouncementBar'
 import { Navbar } from '../components/navbar/Navbar'
@@ -29,7 +29,15 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
       />
 
       <main className="flex-1 pb-16 lg:pb-0">
-        {children || <Outlet />}
+        <Suspense
+          fallback={
+            <div className="min-h-[60vh] bg-ivory flex items-center justify-center">
+              <span className="w-7 h-7 border-2 border-chocolate/20 border-t-chocolate rounded-full animate-spin" />
+            </div>
+          }
+        >
+          {children || <Outlet />}
+        </Suspense>
       </main>
 
       <Footer />

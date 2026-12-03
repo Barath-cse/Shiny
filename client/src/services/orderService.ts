@@ -186,6 +186,7 @@ export const orderService = {
       const apiRes = await api.post<{ success: boolean; data: any }>('/orders', {
         items: payload.items.map((item) => ({
           productId: item.product.id,
+          productSlug: item.product.slug,
           quantity: item.quantity,
           selectedSize: item.selectedSize,
           selectedColor: item.selectedColor,
@@ -398,9 +399,10 @@ export const orderService = {
     }
   },
 
-  getUserAddresses(): UserAddress[] {
+  getUserAddresses(userId?: string): UserAddress[] {
     try {
-      const saved = localStorage.getItem('shiny_addresses')
+      const key = userId ? `shiny_addresses_${userId}` : 'shiny_addresses'
+      const saved = localStorage.getItem(key) || (userId ? localStorage.getItem('shiny_addresses') : null)
       if (saved) {
         return JSON.parse(saved)
       }
@@ -410,12 +412,26 @@ export const orderService = {
     }
   },
 
-  saveAddress(address: Omit<UserAddress, 'id'> & { id?: string }): UserAddress[] {
-    const current = this.getUserAddresses()
+  saveAddress(address: Omit<UserAddress, 'id'> & { id?: string }, userId?: string): UserAddress[] {
+    const key = userId ? `shiny_addresses_${userId}` : 'shiny_addresses'
+    const current = this.getUserAddresses(userId)
     let updated: UserAddress[]
+
+    const matchIndex = current.findIndex(
+      (a) =>
+        a.addressLine1.trim().toLowerCase() === address.addressLine1.trim().toLowerCase() &&
+        (a.addressLine2 || '').trim().toLowerCase() === (address.addressLine2 || '').trim().toLowerCase() &&
+        a.city.trim().toLowerCase() === address.city.trim().toLowerCase() &&
+        a.state.trim().toLowerCase() === address.state.trim().toLowerCase() &&
+        a.postalCode.trim() === address.postalCode.trim()
+    )
 
     if (address.id) {
       updated = current.map((a) => (a.id === address.id ? { ...(address as UserAddress) } : a))
+    } else if (matchIndex >= 0) {
+      const existing = current[matchIndex]
+      const refreshed: UserAddress = { ...address, id: existing.id }
+      updated = [refreshed, ...current.filter((_, idx) => idx !== matchIndex)]
     } else {
       const newAddress: UserAddress = {
         ...address,
@@ -425,29 +441,31 @@ export const orderService = {
     }
 
     if (address.isDefault) {
+      const targetId = address.id || updated[0].id
       updated = updated.map((a) => ({
         ...a,
-        isDefault: a.id === (address.id || updated[0].id),
+        isDefault: a.id === targetId,
       }))
     }
 
     try {
-      localStorage.setItem('shiny_addresses', JSON.stringify(updated))
+      localStorage.setItem(key, JSON.stringify(updated))
     } catch (e) {
       console.warn('Failed to save address', e)
     }
     return updated
   },
 
-  deleteAddress(id: string): UserAddress[] {
-    const current = this.getUserAddresses()
+  deleteAddress(id: string, userId?: string): UserAddress[] {
+    const key = userId ? `shiny_addresses_${userId}` : 'shiny_addresses'
+    const current = this.getUserAddresses(userId)
     const updated = current.filter((a) => a.id !== id)
     // If deleted address was default and there are remaining addresses, make the first one default
     if (updated.length > 0 && !updated.some((a) => a.isDefault)) {
       updated[0].isDefault = true
     }
     try {
-      localStorage.setItem('shiny_addresses', JSON.stringify(updated))
+      localStorage.setItem(key, JSON.stringify(updated))
     } catch (e) {
       console.warn('Failed to delete address', e)
     }

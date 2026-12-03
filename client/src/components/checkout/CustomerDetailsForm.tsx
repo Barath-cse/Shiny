@@ -25,7 +25,7 @@ export const CustomerDetailsForm: React.FC<CustomerDetailsFormProps> = ({
   onChange,
 }) => {
   return (
-    <div className="bg-ivory-light border border-chocolate/15 p-5 sm:p-7 shadow-subtle">
+    <div className="bg-ivory-light border border-chocolate/15 p-4 sm:p-7 shadow-subtle">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-5 border-b border-chocolate/10">
         <div className="flex items-center gap-2.5">
           <div className="w-6 h-6 rounded-full bg-chocolate text-ivory text-xs font-bold flex items-center justify-center font-sans">

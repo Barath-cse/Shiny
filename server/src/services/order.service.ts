@@ -78,6 +78,7 @@ export const orderService = {
     input: {
       items: {
         productId: string
+        productSlug?: string
         quantity: number
         selectedSize?: string
         selectedColor?: string
@@ -99,7 +100,10 @@ export const orderService = {
       if (mongoose.Types.ObjectId.isValid(reqItem.productId)) {
         product = await Product.findOne({ _id: reqItem.productId, isActive: true })
       } else {
-        product = await Product.findOne({ slug: reqItem.productId, isActive: true })
+        product = await Product.findOne({
+          slug: { $in: [reqItem.productId, reqItem.productSlug].filter(Boolean) },
+          isActive: true,
+        })
       }
 
       if (!product) {

@@ -2,6 +2,17 @@ import { Schema, model, Document } from 'mongoose'
 
 export type UserRole = 'customer' | 'admin'
 
+export interface ISavedAddress {
+  id: string
+  flatNo: string
+  street: string
+  city: string
+  state: string
+  pinCode: string
+  label?: string
+  isDefault: boolean
+}
+
 export interface IUser extends Document {
   id: string
   name: string
@@ -11,6 +22,7 @@ export interface IUser extends Document {
   role: UserRole
   isActive: boolean
   lastLoginAt?: Date
+  savedAddresses?: ISavedAddress[]
   resetPasswordTokenHash?: string
   resetPasswordExpiresAt?: Date
   createdAt: Date
@@ -56,6 +68,18 @@ const userSchema = new Schema<IUser>(
     lastLoginAt: {
       type: Date,
     },
+    savedAddresses: [
+      {
+        id: { type: String, required: true },
+        flatNo: { type: String, required: true, trim: true },
+        street: { type: String, required: true, trim: true },
+        city: { type: String, required: true, trim: true },
+        state: { type: String, required: true, trim: true },
+        pinCode: { type: String, required: true, trim: true },
+        label: { type: String, trim: true, default: 'Home' },
+        isDefault: { type: Boolean, default: false },
+      },
+    ],
     resetPasswordTokenHash: {
       type: String,
       select: false,

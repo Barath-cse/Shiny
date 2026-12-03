@@ -43,3 +43,15 @@ export const resetPasswordSchema = z.object({
     newPassword: z.string().min(6, 'New password must be at least 6 characters').max(128),
   }),
 })
+
+export const saveAddressSchema = z.object({
+  body: z.object({
+    flatNo: z.string().trim().min(1, 'House / Flat number is required').max(150),
+    street: z.string().trim().min(2, 'Street address is required').max(250),
+    city: z.string().trim().min(2, 'City is required').max(100),
+    state: z.string().trim().min(2, 'State is required').max(100),
+    pinCode: z.string().trim().regex(/^[1-9][0-9]{5}$/, 'Valid 6-digit PIN code is required'),
+    label: z.string().trim().max(40).optional(),
+    isDefault: z.boolean().optional(),
+  }),
+})
